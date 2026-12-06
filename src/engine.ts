@@ -87,6 +87,41 @@ function runNpm(dir: string, registry: string, onLog: (l: string) => void): Prom
     }
 
     if (shellPath) env.ComSpec = shellPath
+    env.NODE_LLAMA_CPP_POSTINSTALL = 'auto'
+    env.npm_config_ignore_scripts = 'false'
+
+    const inheritedPath = env.PATH ?? env.Path ?? ''
+    const pathEntries = inheritedPath.split(path.delimiter).filter(Boolean)
+
+    const npmSearchDirs = [
+      ...pathEntries,
+      path.dirname(process.execPath),
+      path.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs'),
+      env['ProgramFiles(x86)'] ? path.join(env['ProgramFiles(x86)'], 'nodejs') : '',
+      env.APPDATA ? path.join(env.APPDATA, 'npm') : '',
+    ].filter(Boolean)
+
+    const npmDir = npmSearchDirs.find((candidate) =>
+      existsSync(path.join(candidate, 'npm.cmd')),
+    )
+
+    if (npmDir) {
+      env.PATH = [npmDir, ...pathEntries].join(path.delimiter)
+    } else if (process.platform === 'win32') {
+      throw new Error('npm.cmd не найден. Проверьте установку Node.js и PATH.')
+    }
+
+    const shellPath: string | false = process.platform === 'win32'
+      ? (env.ComSpec && existsSync(env.ComSpec)
+          ? env.ComSpec
+          : path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'))
+      : false
+
+    if (shellPath && !existsSync(shellPath)) {
+      throw new Error(`Windows shell not found: ${shellPath}`)
+    }
+
+    if (shellPath) env.ComSpec = shellPath
     const args = [
       'install',
       `node-llama-cpp@${ENGINE_VERSION}`,
