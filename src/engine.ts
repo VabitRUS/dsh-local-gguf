@@ -87,46 +87,11 @@ function runNpm(dir: string, registry: string, onLog: (l: string) => void): Prom
     }
 
     if (shellPath) env.ComSpec = shellPath
-    env.NODE_LLAMA_CPP_POSTINSTALL = 'auto'
-    env.npm_config_ignore_scripts = 'false'
 
-    const inheritedPath = env.PATH ?? env.Path ?? ''
-    const pathEntries = inheritedPath.split(path.delimiter).filter(Boolean)
-
-    const npmSearchDirs = [
-      ...pathEntries,
-      path.dirname(process.execPath),
-      path.join(env.ProgramFiles || 'C:\\Program Files', 'nodejs'),
-      env['ProgramFiles(x86)'] ? path.join(env['ProgramFiles(x86)'], 'nodejs') : '',
-      env.APPDATA ? path.join(env.APPDATA, 'npm') : '',
-    ].filter(Boolean)
-
-    const npmDir = npmSearchDirs.find((candidate) =>
-      existsSync(path.join(candidate, 'npm.cmd')),
-    )
-
-    if (npmDir) {
-      env.PATH = [npmDir, ...pathEntries].join(path.delimiter)
-    } else if (process.platform === 'win32') {
-      throw new Error('npm.cmd не найден. Проверьте установку Node.js и PATH.')
-    }
-
-    const shellPath: string | false = process.platform === 'win32'
-      ? (env.ComSpec && existsSync(env.ComSpec)
-          ? env.ComSpec
-          : path.join(env.SystemRoot || 'C:\\Windows', 'System32', 'cmd.exe'))
-      : false
-
-    if (shellPath && !existsSync(shellPath)) {
-      throw new Error(`Windows shell not found: ${shellPath}`)
-    }
-
-    if (shellPath) env.ComSpec = shellPath
     const args = [
       'install',
       `node-llama-cpp@${ENGINE_VERSION}`,
       '--ignore-scripts=false',
-      '--node-llama-cpp-postinstall=auto',
       '--no-audit',
       '--no-fund',
       '--no-package-lock',
@@ -136,17 +101,21 @@ function runNpm(dir: string, registry: string, onLog: (l: string) => void): Prom
       '--fetch-retry-mintimeout=2000',
       '--fetch-retry-maxtimeout=8000',
     ]
+
     note(dir, `npm ${args.join(' ')}`, onLog)
+
     const child = spawn('npm', args, {
       cwd: dir,
       env,
       shell: shellPath,
       windowsHide: true,
     })
+
     let finished = false
+
     const timer = setTimeout(() => {
       if (finished) return
-      note(dir, 'таймаут установки, останавливаю npm', onLog)
+      note(dir, 'Таймаут установки, останавливаю npm', onLog)
       try {
         if (process.platform === 'win32' && child.pid) {
           spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'])
@@ -154,19 +123,25 @@ function runNpm(dir: string, registry: string, onLog: (l: string) => void): Prom
           child.kill('SIGKILL')
         }
       } catch {
-        /* уже завершён */
+        /* Процесс уже завершён */
       }
     }, ATTEMPT_TIMEOUT_MS)
+
     const feed = (b: Buffer) => {
-      for (const line of String(b).split(/\r?\n/)) if (line.trim()) note(dir, line, onLog)
+      for (const line of String(b).split(/\r?\n/)) {
+        if (line.trim()) note(dir, line, onLog)
+      }
     }
+
     child.stdout?.on('data', feed)
     child.stderr?.on('data', feed)
+
     child.on('error', (e) => {
       finished = true
       clearTimeout(timer)
-      reject(new Error(`Не удалось запустить npm (нужен Node.js с npm): ${e.message}`))
+      reject(new Error(`Не удалось запустить npm: ${e.message}`))
     })
+
     child.on('exit', (code) => {
       finished = true
       clearTimeout(timer)
@@ -175,7 +150,6 @@ function runNpm(dir: string, registry: string, onLog: (l: string) => void): Prom
     })
   })
 }
-
 let pending: Promise<void> | null = null
 
 /** Ставит node-llama-cpp в отдельную папку без postinstall; пробует несколько реестров. */
@@ -190,7 +164,14 @@ export function ensureEngine(dir: string, onLog: (line: string) => void = () => 
     mkdirSync(dir, { recursive: true })
     writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'dsh-local-gguf-engine', private: true, version: '0.0.0' }, null, 2),
+      JSON.stringify({
+        name: 'dsh-local-gguf-engine',
+        private: true,
+        version: '0.0.0',
+        allowScripts: {
+          [`node-llama-cpp@${ENGINE_VERSION}`]: true,
+        },
+      }, null, 2),
     )
     status.state = 'installing'
     status.error = undefined
