@@ -1,0 +1,4 @@
+# Локальный GGUF-провайдер: node-llama-cpp внутри worker_thread, без внешнего сервера.
+- insert:
+    - id: llm-local-node-llm
+      name: 'dsh-local-node-llm'

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "GGUF Local (node-llama-cpp)",
+    "description": "Ejecuta modelos .gguf dentro del proceso de DSH mediante node-llama-cpp en un worker thread. Incluye selector de cuantización con tamaños exactos, estimación de VRAM/RAM para cada modelo, aviso cuando un modelo no cabe y búsqueda de GGUF en Hugging Face con filtros por número de parámetros (hasta 2B, 2B-5B, 6B-9B o un rango mín/máx propio) y ordenación por tendencia/descargas. Sin servidor externo, sin Ollama y sin endpoints localhost.",
+    "detail": "docs/DETAIL.md"
+  }
+}

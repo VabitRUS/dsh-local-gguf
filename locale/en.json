@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Local GGUF (node-llama-cpp)",
+    "description": "Runs .gguf models inside the DSH process via node-llama-cpp in a worker thread. Includes a quant selector with exact file sizes, a VRAM/RAM fit estimate for every model, a warning dialog when a model does not fit, and a built-in GGUF search on Hugging Face with parameter filters (up to 2B, 2B-5B, 6B-9B or a custom min/max range) and trending/downloads sorting. No external server, no Ollama, no localhost endpoint.",
+    "detail": "docs/DETAIL.md"
+  }
+}
