@@ -854,7 +854,7 @@ class WorkerBridge {
   private ensure(): Worker {
     if (this.disposed) throw new Error('воркер локальных моделей уже остановлен')
     if (this.worker) return this.worker
-    const worker = new Worker(WORKER_FILE)
+    const worker = new Worker(WORKER_FILE, { workerData: { engineDir: path.join(pickBaseDir(), 'engine') } })
     worker.on('message', (message: AnyRec) => {
       const handler = this.pending.get(Number(message?.id))
       handler?.onMessage(message)

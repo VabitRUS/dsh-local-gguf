@@ -1,0 +1,12 @@
+node_modules/
+.state/
+.scratch/
+.npmrc
+models/
+cache/
+src/
+*.gguf
+*.whl
+*.part
+*.zip
+*.log

@@ -15,7 +15,7 @@ declare const window: any
 declare const document: any
 
 window.__ModuleLoader__.load({
-  id: 'dsh-local-node-llm',
+  id: 'dsh-local-gguf',
   factory(require: any) {
     const React = require('react') as any
     const h = React.createElement

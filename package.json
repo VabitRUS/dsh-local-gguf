@@ -1,7 +1,6 @@
 {
-  "name": "dsh-local-node-llm",
-  "version": "0.1.0",
-  "private": true,
+  "name": "dsh-local-gguf",
+  "version": "0.1.7",
   "type": "module",
   "description": "Local GGUF inference for DeepSeek Harness through node-llama-cpp worker threads.",
   "main": "lib/index.js",
@@ -42,9 +41,6 @@
       ]
     }
   },
-  "dependencies": {
-    "node-llama-cpp": "^3.22.4"
-  },
   "peerDependencies": {
     "@deepseek-ai/dsh-llm": ">=0.2.2-rc.5 <0.3.0"
   },
@@ -56,5 +52,20 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "typescript": "^5.9.3"
-  }
+  },
+  "license": "MIT",
+  "author": "VabitRUS",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/VabitRUS/dsh-local-gguf.git"
+  },
+  "homepage": "https://github.com/VabitRUS/dsh-local-gguf#readme",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "gguf",
+    "node-llama-cpp",
+    "local-llm"
+  ]
 }

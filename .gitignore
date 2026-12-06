@@ -1,0 +1,12 @@
+node_modules/
+lib/
+.scratch/
+.state/
+models/
+cache/
+package/
+*.tgz
+*.gguf
+*.log
+.npmrc
+.git-old-sha1/

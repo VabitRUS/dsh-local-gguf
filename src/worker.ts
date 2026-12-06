@@ -20,6 +20,9 @@ import type { ComputeMode } from './gguf.js'
 type AnyRec = Record<string, any>
 
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+import { workerData as __wd } from 'node:worker_threads'
+import { ensureEngine, engineImportUrl } from './engine.js'
+const ENGINE_DIR: string = (__wd as any)?.engineDir ?? path.join(PACKAGE_DIR, '.engine')
 
 /** PATH воркера на момент его старта — база для повторной сборки. */
 const BASE_PATH = process.env.PATH ?? ''
@@ -247,7 +250,11 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function nlc(): Promise<AnyRec> {
-  if (!modulePromise) modulePromise = import('node-llama-cpp') as unknown as Promise<AnyRec>
+  if (!modulePromise) {
+    modulePromise = ensureEngine(ENGINE_DIR, (l) => console.log('[engine] ' + l))
+      .then(() => import(engineImportUrl(ENGINE_DIR)) as Promise<AnyRec>)
+      .catch((e) => { modulePromise = null; throw e })
+  }
   return await modulePromise
 }
 
@@ -328,7 +335,7 @@ async function llama(mode: ComputeMode = 'auto'): Promise<LlamaHandle> {
 
 /** Установленные бинарные бэкенды `@node-llama-cpp/*` (CUDA, Vulkan, CPU…). */
 function installedBackends(): string[] {
-  const root = path.join(PACKAGE_DIR, 'node_modules', '@node-llama-cpp')
+  const root = path.join(ENGINE_DIR, 'node_modules', '@node-llama-cpp')
   try {
     return readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
