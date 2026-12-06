@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-gguf",
-  "version": "0.1.7",
+  "version": "0.1.9",
   "type": "module",
   "description": "Local GGUF inference for DeepSeek Harness through node-llama-cpp worker threads.",
   "main": "lib/index.js",
