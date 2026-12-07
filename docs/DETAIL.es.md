@@ -15,6 +15,29 @@ endpoints localhost.
 4. Use **Buscar modelos en Hugging Face** o copie un archivo `.gguf` a la carpeta.
 5. Descargue la cuantización necesaria y pulse **Seleccionar** en la tarjeta.
 
+## Entrada multimodal (visión)
+
+`node-llama-cpp@3.22.4`, la última versión publicada, no incluye MTMD: su addon
+nativo no contiene ningún símbolo `mtmd`/`clip` y la API pública no expone
+`mmproj` ni imágenes. Por eso, cuando el modelo tiene un proyector compatible, el
+plugin descarga el `llama-server` oficial de las releases de llama.cpp
+(Vulkan/CUDA/CPU según el hardware) y lo ejecuta como proceso aparte, escuchando
+solo en `127.0.0.1` con un puerto aleatorio. Los modelos de texto siguen usando la
+ruta original dentro del proceso con `node-llama-cpp`.
+
+- **Visión.** Las imágenes de los mensajes de DSH se leen mediante
+  `ctx.attachments`, se codifican en base64 y se envían como partes `image_url`
+  de OpenAI. Se conserva el orden y se admiten varias imágenes por mensaje.
+- **Proyector.** La compatibilidad se comprueba en la cabecera GGUF: familia del
+  proyector (`gemma4v`), dimensión de proyección frente a `embedding_length` del
+  modelo y el indicador `clip.has_vision_encoder`. Un archivo que solo tenga
+  `mmproj` en el nombre nunca se conecta a ciegas.
+- **Recursos.** El cálculo incluye pesos (las tablas de embeddings por capa de
+  Gemma 3n/4 permanecen en RAM), caché KV por capa (KV compartida y tamaño de
+  cabeza con ventana deslizante), proyector, búferes MTMD, tokens visuales,
+  prompt de sistema, historial y reserva de respuesta. Tras cargar, el panel
+  muestra los tamaños reales de búfer leídos del log de `llama-server`.
+
 ## Presets
 
 | Preset | Condición | Cuantización | Contexto | Notas |

@@ -296,6 +296,135 @@ window.__ModuleLoader__.load({
         'disclaimer.open': 'Прочитать и принять',
         'disclaimer.accepted': 'Условия приняты',
         'disclaimer.acceptedNotice': 'Disclaimer / As-Is Waiver принят. Скачивание и запуск моделей разблокированы.',
+        'mm.title': 'Мультимодальность',
+        'mm.subtitle': 'Локальный llama-server с проектором mmproj: изображения обрабатываются на вашем железе, без облачных сервисов',
+        'mm.enabled': 'Мультимодальность',
+        'mm.enabled.hint': 'Выключено — модели идут текстовым путём, проекторы не ищутся.',
+        'mm.enabled.on': 'Включить Vision',
+        'mm.resourceMode': 'Расчёт ресурсов',
+        'mm.resourceMode.hint': 'Авто урезает контекст до безопасного, если VRAM или RAM не хватает.',
+        'mm.resourceMode.auto': 'Авто (рекомендованный контекст)',
+        'mm.resourceMode.manual': 'Ручной (как в настройках)',
+        'mm.engine.build': 'Сборка движка',
+        'mm.engine.build.hint': 'Какой llama-server скачивать из релизов llama.cpp.',
+        'mm.engine.build.auto': 'Авто (по платформе и CUDA)',
+        'mm.engine.build.cuda13': 'CUDA 13 — RTX 50xx',
+        'mm.engine.build.cuda12': 'CUDA 12 — совместимость',
+        'mm.engine.build.vulkan': 'Vulkan — NVIDIA / AMD / Intel',
+        'mm.engine.build.cpu': 'CPU — без GPU',
+        'mm.imagesMax': 'Изображений в запросе',
+        'mm.imagesMax.hint': 'Сколько изображений резервировать в контексте на один запрос.',
+        'mm.mmprojOnGpu': 'Проектор на GPU',
+        'mm.mmprojOnGpu.hint': 'Выключите, если проектор не влезает в VRAM: он останется в RAM.',
+        'mm.mmprojOnGpu.on': 'Держать проектор в VRAM',
+        'mm.section.engine': 'Движок llama-server',
+        'mm.section.projector': 'Проектор (mmproj)',
+        'mm.section.resources': 'Ресурсы мультимодального запроса',
+        'mm.engine.status.installed': 'Движок установлен',
+        'mm.engine.status.missing': 'Движок не установлен',
+        'mm.engine.status.installing': 'Устанавливается',
+        'mm.engine.status.error': 'Ошибка установки',
+        'mm.engine.status.cancelled': 'Установка отменена',
+        'mm.engine.platform': 'Платформа: {platform}',
+        'mm.engine.installedAt': 'Установлен: {variant} · архив {size}',
+        'mm.engine.selected': 'Выбранная сборка: {variant}',
+        'mm.engine.cudaDlls': 'Рядом с движком найдено DLL CUDA: {count}',
+        'mm.engine.installing': 'Загрузка {percent}%',
+        'mm.engine.install': 'Установить движок',
+        'mm.engine.cancel': 'Отменить',
+        'mm.engine.remove': 'Удалить',
+        'mm.engine.removing': 'Удаляю…',
+        'mm.engine.done': 'llama-server установлен.',
+        'mm.engine.cancelled': 'Установка отменена.',
+        'mm.engine.error': 'Ошибка установки: {error}',
+        'mm.engine.stage.resolve': 'Определяю релиз llama.cpp…',
+        'mm.engine.stage.download': 'Скачивание {file} · {received} из {total}',
+        'mm.engine.stage.extract': 'Распаковка архива…',
+        'mm.engine.stage.done': 'Готово',
+        'mm.engine.removed': 'Движок удалён, место на диске освобождено.',
+        'mm.engine.err.start': 'Не удалось запустить установку движка.',
+        'mm.engine.err.cancel': 'Установка не идёт.',
+        'mm.engine.err.remove': 'Не удалось удалить движок.',
+        'mm.proj.found': 'Проектор найден',
+        'mm.proj.none': 'Проектор не выбран',
+        'mm.proj.meta': 'Размер {size} · {mode}',
+        'mm.proj.manual': 'выбран вручную',
+        'mm.proj.auto': 'найден автоматически',
+        'mm.proj.hint': 'Файл mmproj-*.gguf рядом с моделью не найден: выберите его вручную или скачайте из репозитория.',
+        'mm.proj.path': 'Путь к проектору',
+        'mm.proj.path.hint': 'Полный путь к файлу mmproj-*.gguf. Пустое поле — автопоиск рядом с моделью.',
+        'mm.proj.path.placeholder': 'Например, F:\\models\\gemma-4\\mmproj-F16.gguf',
+        'mm.proj.check': 'Проверить',
+        'mm.proj.checking': 'Проверяю…',
+        'mm.proj.pick': 'Выбрать файл…',
+        'mm.proj.pickFile': 'Выбрать этот файл',
+        'mm.proj.choose': 'Выбрать',
+        'mm.proj.reset': 'Сбросить',
+        'mm.proj.checked': 'Проектор прочитан: {name} · {size}',
+        'mm.proj.checkFailed': 'Проверка не удалась: {error}',
+        'mm.proj.scan': 'Найти проекторы',
+        'mm.proj.scanning': 'Ищу проекторы…',
+        'mm.proj.candidates': 'Кандидаты: {count}',
+        'mm.proj.noCandidates': 'Файлы mmproj-*.gguf рядом с моделью не найдены.',
+        'mm.proj.compatible': 'совместим',
+        'mm.proj.incompatible': 'не совместим',
+        'mm.proj.score': 'совпадение {score}%',
+        'mm.proj.selectedNotice': 'Проектор сохранён для этой модели.',
+        'mm.proj.resetNotice': 'Ручной выбор проектора сброшен: снова работает автопоиск.',
+        'mm.proj.noModel': 'Выберите модель, чтобы настроить проектор.',
+        'mm.proj.download': 'Скачать проектор',
+        'mm.proj.downloadNotice': 'Загрузка проектора начата: {file}',
+        'mm.res.vram': 'VRAM {need} / {avail} ГБ',
+        'mm.res.ram': 'RAM {need} / {avail} ГБ',
+        'mm.res.parts': 'KV-кеш {kv} · проектор {proj} · буферы MTDA {media}',
+        'mm.res.projSplit': 'Проектор: VRAM {vram} · RAM {ram}',
+        'mm.res.mediaTokens': 'Медиа-токены: изображения {visual}',
+        'mm.res.context': 'Контекст: занято {total} из {capacity} токенов',
+        'mm.res.contextParts': 'system {system} · история {history} · текущий {current} · медиа {media} · ответ {reserved}',
+        'mm.res.contextSizes': 'Запрошено {requested} · фактически {actual} · рекомендовано {recommended}',
+        'mm.res.oom': 'Расчёт не помещает запрос в доступную память: возможен OOM при загрузке.',
+        'mm.res.approximate': 'Архитектура модели неизвестна — часть цифр приблизительная.',
+        'mm.res.applyRecommended': 'Применить рекомендованный контекст',
+        'mm.res.applied': 'Контекст обновлён: {value} токенов.',
+        'mm.res.load': 'Проверить загрузку',
+        'mm.res.loading': 'Загружаю…',
+        'mm.res.unload': 'Выгрузить',
+        'mm.res.unloading': 'Выгружаю…',
+        'mm.res.none': 'Расчёт ресурсов появится после выбора модели.',
+        'mm.res.loaded': 'Модель загружена: {mode}, контекст {context}.',
+        'mm.res.textMode': 'текстовый режим',
+        'mm.res.serverMode': 'мультимодальный сервер',
+        'mm.res.unloaded': 'llama-server остановлен, память освобождена.',
+        'mm.server.title': 'Измерено сервером',
+        'mm.server.running': 'Запущен: pid {pid} · порт {port}',
+        'mm.server.variant': 'Сборка: {variant}',
+        'mm.server.layers': 'Слои на GPU: {offloaded}/{total}',
+        'mm.server.buffers': 'Буферы, МиБ: веса {model} · KV {kv} · compute {compute} · MTMD {media} · host {host}',
+        'mm.server.vram': 'Занято VRAM по логам: {size}',
+        'mm.server.stopped': 'Сервер не запущен: показаны только оценки.',
+        'mm.vision.ready': 'Vision: готово',
+        'mm.vision.projector': 'Vision: проектор найден',
+        'mm.vision.missing': 'Vision: нет проектора',
+        'mm.vision.mismatch': 'Vision: проектор несовместим',
+        'mm.vision.unsupported': 'Vision: не поддерживается',
+        'mm.vision.disabled': 'Vision: выключено',
+        'mm.vision.noEngine': 'Vision: нет движка',
+        'mm.vision.unknown': 'Vision: не проверено',
+        'mm.audio.unsupported': 'Аудио не поддерживается',
+        'mm.badge.vision': 'Vision',
+        'mm.status.available': 'проектор подходит',
+        'mm.status.missing': 'проектор не найден',
+        'mm.status.mismatch': 'проектор несовместим',
+        'mm.status.unsupported': 'модальность не поддерживается',
+        'mm.status.disabled': 'мультимодальность выключена',
+        'mm.pick.empty': 'В этой папке нет файлов .gguf.',
+        'mm.res.limitsUnknown.short': 'Железо не определено',
+        'mm.res.limitsUnknown': 'Определите железо, чтобы рассчитать VRAM/RAM: сейчас показан худший CPU-случай, а не ваша видеокарта.',
+        'mm.res.insufficient': 'Недостаточно памяти',
+        'mm.res.insufficient.hint': 'Даже минимальный контекст не помещается. Уменьшите квант, число GPU-слоёв или перенесите проектор в RAM (снимите «Проектор на GPU»).',
+        'mm.server.measured': 'Занято VRAM: {used} из {total} · свободно {free}',
+        'mm.server.mmproj': 'Проектор в VRAM: {size}',
+        'mm.memory.engine': 'Движок: llama-server ({variant})',
         'footer': 'Плагин: {pkg} · настройки: {file}',
       },
       en: {
@@ -566,6 +695,135 @@ window.__ModuleLoader__.load({
         'disclaimer.open': 'Read and accept',
         'disclaimer.accepted': 'Terms accepted',
         'disclaimer.acceptedNotice': 'Disclaimer / As-Is Waiver accepted. Model downloads and launches are now enabled.',
+        'mm.title': 'Multimodality',
+        'mm.subtitle': 'A local llama-server with an mmproj projector: images are processed on your own hardware, with no cloud services.',
+        'mm.enabled': 'Multimodality',
+        'mm.enabled.hint': 'Off — models take the text path and projectors are not searched.',
+        'mm.enabled.on': 'Enable Vision',
+        'mm.resourceMode': 'Resource estimate',
+        'mm.resourceMode.hint': 'Auto trims the context to a safe size when VRAM or RAM is short.',
+        'mm.resourceMode.auto': 'Auto (recommended context)',
+        'mm.resourceMode.manual': 'Manual (as configured)',
+        'mm.engine.build': 'Engine build',
+        'mm.engine.build.hint': 'Which llama-server to download from the llama.cpp releases.',
+        'mm.engine.build.auto': 'Auto (platform and CUDA)',
+        'mm.engine.build.cuda13': 'CUDA 13 — RTX 50xx',
+        'mm.engine.build.cuda12': 'CUDA 12 — compatibility',
+        'mm.engine.build.vulkan': 'Vulkan — NVIDIA / AMD / Intel',
+        'mm.engine.build.cpu': 'CPU — no GPU',
+        'mm.imagesMax': 'Images per request',
+        'mm.imagesMax.hint': 'How many images to reserve in the context for one request.',
+        'mm.mmprojOnGpu': 'Projector on GPU',
+        'mm.mmprojOnGpu.hint': 'Turn off if the projector does not fit VRAM: it stays in RAM.',
+        'mm.mmprojOnGpu.on': 'Keep the projector in VRAM',
+        'mm.section.engine': 'llama-server engine',
+        'mm.section.projector': 'Projector (mmproj)',
+        'mm.section.resources': 'Multimodal request resources',
+        'mm.engine.status.installed': 'Engine installed',
+        'mm.engine.status.missing': 'Engine not installed',
+        'mm.engine.status.installing': 'Installing',
+        'mm.engine.status.error': 'Install failed',
+        'mm.engine.status.cancelled': 'Install cancelled',
+        'mm.engine.platform': 'Platform: {platform}',
+        'mm.engine.installedAt': 'Installed: {variant} · archive {size}',
+        'mm.engine.selected': 'Selected build: {variant}',
+        'mm.engine.cudaDlls': 'CUDA DLLs found next to the engine: {count}',
+        'mm.engine.installing': 'Downloading {percent}%',
+        'mm.engine.install': 'Install engine',
+        'mm.engine.cancel': 'Cancel',
+        'mm.engine.remove': 'Remove',
+        'mm.engine.removing': 'Removing…',
+        'mm.engine.done': 'llama-server is installed.',
+        'mm.engine.cancelled': 'Installation cancelled.',
+        'mm.engine.error': 'Install error: {error}',
+        'mm.engine.stage.resolve': 'Resolving the llama.cpp release…',
+        'mm.engine.stage.download': 'Downloading {file} · {received} of {total}',
+        'mm.engine.stage.extract': 'Extracting the archive…',
+        'mm.engine.stage.done': 'Done',
+        'mm.engine.removed': 'Engine removed, disk space freed.',
+        'mm.engine.err.start': 'Could not start the engine installation.',
+        'mm.engine.err.cancel': 'No installation is running.',
+        'mm.engine.err.remove': 'Could not remove the engine.',
+        'mm.proj.found': 'Projector found',
+        'mm.proj.none': 'No projector selected',
+        'mm.proj.meta': 'Size {size} · {mode}',
+        'mm.proj.manual': 'selected manually',
+        'mm.proj.auto': 'found automatically',
+        'mm.proj.hint': 'No mmproj-*.gguf next to the model: pick one manually or download it from the repository.',
+        'mm.proj.path': 'Projector path',
+        'mm.proj.path.hint': 'Full path to an mmproj-*.gguf file. Empty means auto-discovery next to the model.',
+        'mm.proj.path.placeholder': 'For example, F:\\models\\gemma-4\\mmproj-F16.gguf',
+        'mm.proj.check': 'Check',
+        'mm.proj.checking': 'Checking…',
+        'mm.proj.pick': 'Choose file…',
+        'mm.proj.pickFile': 'Use this file',
+        'mm.proj.choose': 'Select',
+        'mm.proj.reset': 'Reset',
+        'mm.proj.checked': 'Projector read: {name} · {size}',
+        'mm.proj.checkFailed': 'Check failed: {error}',
+        'mm.proj.scan': 'Find projectors',
+        'mm.proj.scanning': 'Searching…',
+        'mm.proj.candidates': 'Candidates: {count}',
+        'mm.proj.noCandidates': 'No mmproj-*.gguf files found next to the model.',
+        'mm.proj.compatible': 'compatible',
+        'mm.proj.incompatible': 'incompatible',
+        'mm.proj.score': 'match {score}%',
+        'mm.proj.selectedNotice': 'Projector saved for this model.',
+        'mm.proj.resetNotice': 'Manual projector selection reset: auto-discovery is active again.',
+        'mm.proj.noModel': 'Select a model to configure the projector.',
+        'mm.proj.download': 'Download projector',
+        'mm.proj.downloadNotice': 'Projector download started: {file}',
+        'mm.res.vram': 'VRAM {need} / {avail} GB',
+        'mm.res.ram': 'RAM {need} / {avail} GB',
+        'mm.res.parts': 'KV cache {kv} · projector {proj} · MTDA buffers {media}',
+        'mm.res.projSplit': 'Projector: VRAM {vram} · RAM {ram}',
+        'mm.res.mediaTokens': 'Media tokens: images {visual}',
+        'mm.res.context': 'Context: {total} of {capacity} tokens used',
+        'mm.res.contextParts': 'system {system} · history {history} · current {current} · media {media} · output {reserved}',
+        'mm.res.contextSizes': 'Requested {requested} · actual {actual} · recommended {recommended}',
+        'mm.res.oom': 'The estimate does not fit the request into available memory: OOM is possible on load.',
+        'mm.res.approximate': 'The model architecture is unknown — some numbers are approximate.',
+        'mm.res.applyRecommended': 'Apply recommended context',
+        'mm.res.applied': 'Context updated: {value} tokens.',
+        'mm.res.load': 'Test load',
+        'mm.res.loading': 'Loading…',
+        'mm.res.unload': 'Unload',
+        'mm.res.unloading': 'Unloading…',
+        'mm.res.none': 'Resource estimates appear once a model is selected.',
+        'mm.res.loaded': 'Model loaded: {mode}, context {context}.',
+        'mm.res.textMode': 'text mode',
+        'mm.res.serverMode': 'multimodal server',
+        'mm.res.unloaded': 'llama-server stopped, memory released.',
+        'mm.server.title': 'Measured by the server',
+        'mm.server.running': 'Running: pid {pid} · port {port}',
+        'mm.server.variant': 'Build: {variant}',
+        'mm.server.layers': 'Layers on GPU: {offloaded}/{total}',
+        'mm.server.buffers': 'Buffers, MiB: weights {model} · KV {kv} · compute {compute} · MTMD {media} · host {host}',
+        'mm.server.vram': 'VRAM used per logs: {size}',
+        'mm.server.stopped': 'Server is not running: estimates only.',
+        'mm.vision.ready': 'Vision: ready',
+        'mm.vision.projector': 'Vision: projector found',
+        'mm.vision.missing': 'Vision: no projector',
+        'mm.vision.mismatch': 'Vision: projector mismatch',
+        'mm.vision.unsupported': 'Vision: unsupported',
+        'mm.vision.disabled': 'Vision: disabled',
+        'mm.vision.noEngine': 'Vision: engine missing',
+        'mm.vision.unknown': 'Vision: not verified',
+        'mm.audio.unsupported': 'Audio not supported',
+        'mm.badge.vision': 'Vision',
+        'mm.status.available': 'projector fits',
+        'mm.status.missing': 'projector not found',
+        'mm.status.mismatch': 'projector mismatch',
+        'mm.status.unsupported': 'modality unsupported',
+        'mm.status.disabled': 'multimodality disabled',
+        'mm.pick.empty': 'There are no .gguf files in this folder.',
+        'mm.res.limitsUnknown.short': 'Hardware not detected',
+        'mm.res.limitsUnknown': 'Detect the hardware to estimate VRAM/RAM: the numbers now describe a worst-case CPU setup, not your GPU.',
+        'mm.res.insufficient': 'Insufficient VRAM',
+        'mm.res.insufficient.hint': 'Even the minimal context does not fit. Use a smaller quant, fewer GPU layers, or keep the projector in RAM (turn off “Projector on GPU”).',
+        'mm.server.measured': 'VRAM used: {used} of {total} · free {free}',
+        'mm.server.mmproj': 'Projector in VRAM: {size}',
+        'mm.memory.engine': 'Engine: llama-server ({variant})',
         'footer': 'Plugin: {pkg} · settings: {file}',
       },
       zh: {
@@ -836,6 +1094,135 @@ window.__ModuleLoader__.load({
         'disclaimer.open': '阅读并接受',
         'disclaimer.accepted': '条款已接受',
         'disclaimer.acceptedNotice': '免责声明已接受，模型下载与启动已解锁。',
+        'mm.title': '多模态',
+        'mm.subtitle': '带 mmproj 投影器的本地 llama-server：图像在您自己的硬件上处理，不经过云服务。',
+        'mm.enabled': '多模态',
+        'mm.enabled.hint': '关闭后模型走纯文本路径，不再查找投影器。',
+        'mm.enabled.on': '启用 Vision',
+        'mm.resourceMode': '资源计算',
+        'mm.resourceMode.hint': '显存或内存不足时，自动模式会把上下文缩减到安全值。',
+        'mm.resourceMode.auto': '自动（推荐上下文）',
+        'mm.resourceMode.manual': '手动（按设置）',
+        'mm.engine.build': '引擎构建版本',
+        'mm.engine.build.hint': '从 llama.cpp 发布页下载哪种 llama-server。',
+        'mm.engine.build.auto': '自动（按平台与 CUDA）',
+        'mm.engine.build.cuda13': 'CUDA 13 — RTX 50xx',
+        'mm.engine.build.cuda12': 'CUDA 12 — 兼容性',
+        'mm.engine.build.vulkan': 'Vulkan — NVIDIA / AMD / Intel',
+        'mm.engine.build.cpu': 'CPU — 不使用 GPU',
+        'mm.imagesMax': '单次请求图像数',
+        'mm.imagesMax.hint': '每次请求在上下文中预留多少张图像。',
+        'mm.mmprojOnGpu': '投影器放在 GPU',
+        'mm.mmprojOnGpu.hint': '如果投影器放不进显存，请关闭：它将留在内存中。',
+        'mm.mmprojOnGpu.on': '将投影器保留在显存',
+        'mm.section.engine': 'llama-server 引擎',
+        'mm.section.projector': '投影器（mmproj）',
+        'mm.section.resources': '多模态请求资源',
+        'mm.engine.status.installed': '引擎已安装',
+        'mm.engine.status.missing': '引擎未安装',
+        'mm.engine.status.installing': '正在安装',
+        'mm.engine.status.error': '安装失败',
+        'mm.engine.status.cancelled': '安装已取消',
+        'mm.engine.platform': '平台：{platform}',
+        'mm.engine.installedAt': '已安装：{variant} · 压缩包 {size}',
+        'mm.engine.selected': '已选构建：{variant}',
+        'mm.engine.cudaDlls': '引擎目录中找到 CUDA DLL：{count} 个',
+        'mm.engine.installing': '下载 {percent}%',
+        'mm.engine.install': '安装引擎',
+        'mm.engine.cancel': '取消',
+        'mm.engine.remove': '删除',
+        'mm.engine.removing': '正在删除…',
+        'mm.engine.done': 'llama-server 已安装。',
+        'mm.engine.cancelled': '安装已取消。',
+        'mm.engine.error': '安装错误：{error}',
+        'mm.engine.stage.resolve': '正在确定 llama.cpp 版本…',
+        'mm.engine.stage.download': '正在下载 {file} · {received} / {total}',
+        'mm.engine.stage.extract': '正在解压压缩包…',
+        'mm.engine.stage.done': '完成',
+        'mm.engine.removed': '引擎已删除，磁盘空间已释放。',
+        'mm.engine.err.start': '无法启动引擎安装。',
+        'mm.engine.err.cancel': '当前没有安装任务。',
+        'mm.engine.err.remove': '无法删除引擎。',
+        'mm.proj.found': '已找到投影器',
+        'mm.proj.none': '未选择投影器',
+        'mm.proj.meta': '大小 {size} · {mode}',
+        'mm.proj.manual': '手动选择',
+        'mm.proj.auto': '自动找到',
+        'mm.proj.hint': '模型旁边没有 mmproj-*.gguf：请手动选择，或从仓库下载。',
+        'mm.proj.path': '投影器路径',
+        'mm.proj.path.hint': 'mmproj-*.gguf 文件的完整路径。留空则在模型旁自动查找。',
+        'mm.proj.path.placeholder': '例如 F:\\models\\gemma-4\\mmproj-F16.gguf',
+        'mm.proj.check': '检查',
+        'mm.proj.checking': '正在检查…',
+        'mm.proj.pick': '选择文件…',
+        'mm.proj.pickFile': '使用此文件',
+        'mm.proj.choose': '选择',
+        'mm.proj.reset': '重置',
+        'mm.proj.checked': '已读取投影器：{name} · {size}',
+        'mm.proj.checkFailed': '检查失败：{error}',
+        'mm.proj.scan': '查找投影器',
+        'mm.proj.scanning': '正在查找…',
+        'mm.proj.candidates': '候选：{count}',
+        'mm.proj.noCandidates': '模型旁边没有找到 mmproj-*.gguf 文件。',
+        'mm.proj.compatible': '兼容',
+        'mm.proj.incompatible': '不兼容',
+        'mm.proj.score': '匹配度 {score}%',
+        'mm.proj.selectedNotice': '已为该模型保存投影器。',
+        'mm.proj.resetNotice': '已重置手动选择，恢复自动查找。',
+        'mm.proj.noModel': '请先选择模型，才能配置投影器。',
+        'mm.proj.download': '下载投影器',
+        'mm.proj.downloadNotice': '已开始下载投影器：{file}',
+        'mm.res.vram': '显存 {need} / {avail} GB',
+        'mm.res.ram': '内存 {need} / {avail} GB',
+        'mm.res.parts': 'KV 缓存 {kv} · 投影器 {proj} · MTDA 缓冲 {media}',
+        'mm.res.projSplit': '投影器：显存 {vram} · 内存 {ram}',
+        'mm.res.mediaTokens': '媒体令牌：图像 {visual}',
+        'mm.res.context': '上下文：已用 {total} / {capacity} 令牌',
+        'mm.res.contextParts': 'system {system} · 历史 {history} · 当前 {current} · 媒体 {media} · 输出 {reserved}',
+        'mm.res.contextSizes': '请求 {requested} · 实际 {actual} · 推荐 {recommended}',
+        'mm.res.oom': '按当前计算，请求放不进可用内存：加载时可能 OOM。',
+        'mm.res.approximate': '模型架构未知——部分数值为估算。',
+        'mm.res.applyRecommended': '应用推荐上下文',
+        'mm.res.applied': '上下文已更新：{value} 令牌。',
+        'mm.res.load': '测试加载',
+        'mm.res.loading': '正在加载…',
+        'mm.res.unload': '卸载',
+        'mm.res.unloading': '正在卸载…',
+        'mm.res.none': '选择模型后会显示资源计算。',
+        'mm.res.loaded': '模型已加载：{mode}，上下文 {context}。',
+        'mm.res.textMode': '文本模式',
+        'mm.res.serverMode': '多模态服务器',
+        'mm.res.unloaded': 'llama-server 已停止，内存已释放。',
+        'mm.server.title': '服务器实测数据',
+        'mm.server.running': '运行中：pid {pid} · 端口 {port}',
+        'mm.server.variant': '构建：{variant}',
+        'mm.server.layers': 'GPU 层数：{offloaded}/{total}',
+        'mm.server.buffers': '缓冲（MiB）：权重 {model} · KV {kv} · compute {compute} · MTMD {media} · host {host}',
+        'mm.server.vram': '按日志统计的显存占用：{size}',
+        'mm.server.stopped': '服务器未运行：仅显示估算值。',
+        'mm.vision.ready': 'Vision：就绪',
+        'mm.vision.projector': 'Vision：已找到投影器',
+        'mm.vision.missing': 'Vision：缺少投影器',
+        'mm.vision.mismatch': 'Vision：投影器不兼容',
+        'mm.vision.unsupported': 'Vision：不支持',
+        'mm.vision.disabled': 'Vision：已关闭',
+        'mm.vision.noEngine': 'Vision：缺少引擎',
+        'mm.vision.unknown': 'Vision：未验证',
+        'mm.audio.unsupported': '不支持音频',
+        'mm.badge.vision': 'Vision',
+        'mm.status.available': '投影器可用',
+        'mm.status.missing': '未找到投影器',
+        'mm.status.mismatch': '投影器不兼容',
+        'mm.status.unsupported': '不支持该模态',
+        'mm.status.disabled': '多模态已关闭',
+        'mm.pick.empty': '此文件夹中没有 .gguf 文件。',
+        'mm.res.limitsUnknown.short': '硬件未检测',
+        'mm.res.limitsUnknown': '请先检测硬件以计算显存/内存：当前数值是 CPU 最差情况，而不是您的显卡。',
+        'mm.res.insufficient': '显存不足',
+        'mm.res.insufficient.hint': '即使最小上下文也放不下。请改用更小的量化、减少 GPU 层数，或将投影器放到内存（关闭「投影器放在 GPU」）。',
+        'mm.server.measured': '显存占用：{used} / {total} · 空闲 {free}',
+        'mm.server.mmproj': '投影器占用显存：{size}',
+        'mm.memory.engine': '引擎：llama-server（{variant}）',
         'footer': '插件：{pkg} · 设置：{file}',
       },
       es: {
@@ -1106,6 +1493,135 @@ window.__ModuleLoader__.load({
         'disclaimer.open': 'Leer y aceptar',
         'disclaimer.accepted': 'Condiciones aceptadas',
         'disclaimer.acceptedNotice': 'Descargo de responsabilidad aceptado. La descarga y el inicio de modelos están habilitados.',
+        'mm.title': 'Multimodalidad',
+        'mm.subtitle': 'llama-server local con proyector mmproj: las imágenes se procesan en su propio hardware, sin servicios en la nube.',
+        'mm.enabled': 'Multimodalidad',
+        'mm.enabled.hint': 'Desactivado: los modelos usan la ruta de texto y los proyectores no se buscan.',
+        'mm.enabled.on': 'Activar Vision',
+        'mm.resourceMode': 'Cálculo de recursos',
+        'mm.resourceMode.hint': 'El modo automático recorta el contexto a un valor seguro si falta VRAM o RAM.',
+        'mm.resourceMode.auto': 'Automático (contexto recomendado)',
+        'mm.resourceMode.manual': 'Manual (según los ajustes)',
+        'mm.engine.build': 'Compilación del motor',
+        'mm.engine.build.hint': 'Qué llama-server descargar de las versiones de llama.cpp.',
+        'mm.engine.build.auto': 'Automático (plataforma y CUDA)',
+        'mm.engine.build.cuda13': 'CUDA 13 — RTX 50xx',
+        'mm.engine.build.cuda12': 'CUDA 12 — compatibilidad',
+        'mm.engine.build.vulkan': 'Vulkan — NVIDIA / AMD / Intel',
+        'mm.engine.build.cpu': 'CPU — sin GPU',
+        'mm.imagesMax': 'Imágenes por petición',
+        'mm.imagesMax.hint': 'Cuántas imágenes reservar en el contexto por petición.',
+        'mm.mmprojOnGpu': 'Proyector en GPU',
+        'mm.mmprojOnGpu.hint': 'Desactívelo si el proyector no cabe en la VRAM: se quedará en la RAM.',
+        'mm.mmprojOnGpu.on': 'Mantener el proyector en VRAM',
+        'mm.section.engine': 'Motor llama-server',
+        'mm.section.projector': 'Proyector (mmproj)',
+        'mm.section.resources': 'Recursos de la petición multimodal',
+        'mm.engine.status.installed': 'Motor instalado',
+        'mm.engine.status.missing': 'Motor no instalado',
+        'mm.engine.status.installing': 'Instalando',
+        'mm.engine.status.error': 'Error de instalación',
+        'mm.engine.status.cancelled': 'Instalación cancelada',
+        'mm.engine.platform': 'Plataforma: {platform}',
+        'mm.engine.installedAt': 'Instalado: {variant} · archivo {size}',
+        'mm.engine.selected': 'Compilación elegida: {variant}',
+        'mm.engine.cudaDlls': 'DLL de CUDA junto al motor: {count}',
+        'mm.engine.installing': 'Descargando {percent}%',
+        'mm.engine.install': 'Instalar motor',
+        'mm.engine.cancel': 'Cancelar',
+        'mm.engine.remove': 'Eliminar',
+        'mm.engine.removing': 'Eliminando…',
+        'mm.engine.done': 'llama-server está instalado.',
+        'mm.engine.cancelled': 'Instalación cancelada.',
+        'mm.engine.error': 'Error de instalación: {error}',
+        'mm.engine.stage.resolve': 'Determinando la versión de llama.cpp…',
+        'mm.engine.stage.download': 'Descargando {file} · {received} de {total}',
+        'mm.engine.stage.extract': 'Extrayendo el archivo…',
+        'mm.engine.stage.done': 'Listo',
+        'mm.engine.removed': 'Motor eliminado, espacio en disco liberado.',
+        'mm.engine.err.start': 'No se pudo iniciar la instalación del motor.',
+        'mm.engine.err.cancel': 'No hay ninguna instalación en curso.',
+        'mm.engine.err.remove': 'No se pudo eliminar el motor.',
+        'mm.proj.found': 'Proyector encontrado',
+        'mm.proj.none': 'Proyector no seleccionado',
+        'mm.proj.meta': 'Tamaño {size} · {mode}',
+        'mm.proj.manual': 'elegido manualmente',
+        'mm.proj.auto': 'encontrado automáticamente',
+        'mm.proj.hint': 'No hay ningún mmproj-*.gguf junto al modelo: elíjalo manualmente o descárguelo del repositorio.',
+        'mm.proj.path': 'Ruta del proyector',
+        'mm.proj.path.hint': 'Ruta completa al archivo mmproj-*.gguf. Vacío significa búsqueda automática junto al modelo.',
+        'mm.proj.path.placeholder': 'Por ejemplo, F:\\models\\gemma-4\\mmproj-F16.gguf',
+        'mm.proj.check': 'Comprobar',
+        'mm.proj.checking': 'Comprobando…',
+        'mm.proj.pick': 'Elegir archivo…',
+        'mm.proj.pickFile': 'Usar este archivo',
+        'mm.proj.choose': 'Elegir',
+        'mm.proj.reset': 'Restablecer',
+        'mm.proj.checked': 'Proyector leído: {name} · {size}',
+        'mm.proj.checkFailed': 'La comprobación falló: {error}',
+        'mm.proj.scan': 'Buscar proyectores',
+        'mm.proj.scanning': 'Buscando…',
+        'mm.proj.candidates': 'Candidatos: {count}',
+        'mm.proj.noCandidates': 'No se encontraron archivos mmproj-*.gguf junto al modelo.',
+        'mm.proj.compatible': 'compatible',
+        'mm.proj.incompatible': 'no compatible',
+        'mm.proj.score': 'coincidencia {score}%',
+        'mm.proj.selectedNotice': 'Proyector guardado para este modelo.',
+        'mm.proj.resetNotice': 'Selección manual restablecida: vuelve la búsqueda automática.',
+        'mm.proj.noModel': 'Elija un modelo para configurar el proyector.',
+        'mm.proj.download': 'Descargar proyector',
+        'mm.proj.downloadNotice': 'Descarga del proyector iniciada: {file}',
+        'mm.res.vram': 'VRAM {need} / {avail} GB',
+        'mm.res.ram': 'RAM {need} / {avail} GB',
+        'mm.res.parts': 'Caché KV {kv} · proyector {proj} · búferes MTDA {media}',
+        'mm.res.projSplit': 'Proyector: VRAM {vram} · RAM {ram}',
+        'mm.res.mediaTokens': 'Tokens de medios: imágenes {visual}',
+        'mm.res.context': 'Contexto: {total} de {capacity} tokens usados',
+        'mm.res.contextParts': 'system {system} · historial {history} · actual {current} · medios {media} · salida {reserved}',
+        'mm.res.contextSizes': 'Solicitado {requested} · real {actual} · recomendado {recommended}',
+        'mm.res.oom': 'El cálculo no encaja la petición en la memoria disponible: puede haber OOM al cargar.',
+        'mm.res.approximate': 'Se desconoce la arquitectura del modelo: algunas cifras son aproximadas.',
+        'mm.res.applyRecommended': 'Aplicar contexto recomendado',
+        'mm.res.applied': 'Contexto actualizado: {value} tokens.',
+        'mm.res.load': 'Probar carga',
+        'mm.res.loading': 'Cargando…',
+        'mm.res.unload': 'Descargar',
+        'mm.res.unloading': 'Descargando…',
+        'mm.res.none': 'El cálculo de recursos aparece al elegir un modelo.',
+        'mm.res.loaded': 'Modelo cargado: {mode}, contexto {context}.',
+        'mm.res.textMode': 'modo texto',
+        'mm.res.serverMode': 'servidor multimodal',
+        'mm.res.unloaded': 'llama-server detenido, memoria liberada.',
+        'mm.server.title': 'Medido por el servidor',
+        'mm.server.running': 'En ejecución: pid {pid} · puerto {port}',
+        'mm.server.variant': 'Compilación: {variant}',
+        'mm.server.layers': 'Capas en GPU: {offloaded}/{total}',
+        'mm.server.buffers': 'Búferes, MiB: pesos {model} · KV {kv} · compute {compute} · MTMD {media} · host {host}',
+        'mm.server.vram': 'VRAM usada según los registros: {size}',
+        'mm.server.stopped': 'El servidor no está en ejecución: solo estimaciones.',
+        'mm.vision.ready': 'Vision: listo',
+        'mm.vision.projector': 'Vision: proyector encontrado',
+        'mm.vision.missing': 'Vision: sin proyector',
+        'mm.vision.mismatch': 'Vision: proyector incompatible',
+        'mm.vision.unsupported': 'Vision: no compatible',
+        'mm.vision.disabled': 'Vision: desactivado',
+        'mm.vision.noEngine': 'Vision: falta el motor',
+        'mm.vision.unknown': 'Vision: sin verificar',
+        'mm.audio.unsupported': 'Audio no compatible',
+        'mm.badge.vision': 'Vision',
+        'mm.status.available': 'el proyector encaja',
+        'mm.status.missing': 'proyector no encontrado',
+        'mm.status.mismatch': 'proyector incompatible',
+        'mm.status.unsupported': 'modalidad no compatible',
+        'mm.status.disabled': 'multimodalidad desactivada',
+        'mm.pick.empty': 'No hay archivos .gguf en esta carpeta.',
+        'mm.res.limitsUnknown.short': 'Hardware no detectado',
+        'mm.res.limitsUnknown': 'Detecte el hardware para calcular la VRAM/RAM: ahora se muestra el peor caso de CPU, no su GPU.',
+        'mm.res.insufficient': 'VRAM insuficiente',
+        'mm.res.insufficient.hint': 'Ni siquiera el contexto mínimo cabe. Use un cuantizado menor, menos capas en GPU o deje el proyector en la RAM (desactive «Proyector en GPU»).',
+        'mm.server.measured': 'VRAM usada: {used} de {total} · libre {free}',
+        'mm.server.mmproj': 'Proyector en VRAM: {size}',
+        'mm.memory.engine': 'Motor: llama-server ({variant})',
         'footer': 'Plugin: {pkg} · ajustes: {file}',
       },
     }
@@ -1761,6 +2277,7 @@ window.__ModuleLoader__.load({
         max: props.max,
         step: props.step,
         value: draft,
+        disabled: Boolean(props.disabled),
         style: { ...s.field, ...(props.style || {}) },
         onChange: (event: any) => setDraft(event.target.value),
         onBlur: commit,
@@ -2444,6 +2961,9 @@ window.__ModuleLoader__.load({
                 : null,
             ),
             h('div', { style: s.cardMeta }, `${item.params || ''}${item.repo ? ` · ${item.repo}` : ''}`),
+            /* Мультимодальность установленной модели: дополнительная строка,
+               остальная вёрстка карточки не меняется. */
+            h(MmBadges, { c, t, multimodal: item.multimodal }),
           ),
           h(
             'div',
@@ -2478,6 +2998,29 @@ window.__ModuleLoader__.load({
                 job && job.status === 'running' ? t('btn.downloading', { percent }) : t('btn.download'),
               ),
         ),
+
+        /* Проекторы из того же репозитория HF: качаются общим механизмом
+           загрузок, прогресс виден в списке загрузок и на карточке модели. */
+        item.mmproj && item.mmproj.length && props.onDownloadProjector
+          ? h(
+              'div',
+              { style: { ...s.row, gap: 6 } },
+              h('div', { style: { ...s.label, flex: '0 0 auto' } }, t('mm.proj.download')),
+              ...item.mmproj.map((entry: any) =>
+                h(
+                  'button',
+                  {
+                    key: entry.name,
+                    style: s.button,
+                    disabled: props.busy === 'mm-proj-download',
+                    title: entry.name,
+                    onClick: () => props.onDownloadProjector(item.repo, entry.name, entry.size),
+                  },
+                  `${entry.name} (${formatBytes(entry.size)})`,
+                ),
+              ),
+            )
+          : null,
 
         h(EstimateView, { s, c, t, estimate, compact: true }),
 
@@ -2979,6 +3522,820 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* ---------------------------------------------------- мультимодальность */
+
+    /**
+     * Склейка пути для инлайн-пикера.
+     *
+     * Сервер отдаёт каталог и список имён отдельно (`browse`), а маршрутам
+     * `mmproj/select` и `mmproj/info` нужен полный путь. Разделитель берём из
+     * самого каталога, чтобы не угадывать платформу.
+     */
+    function joinPath(dir: string, name: string): string {
+      const base = String(dir || '')
+      if (!base) return name
+      if (/[\\/]$/.test(base)) return `${base}${name}`
+      const separator = base.indexOf('\\') >= 0 ? '\\' : '/'
+      return `${base}${separator}${name}`
+    }
+
+    /** МиБ из логов llama-server: число с одним знаком или «—». */
+    function formatMiB(value: any): string {
+      const number = Number(value)
+      if (!Number.isFinite(number) || number <= 0) return '—'
+      return `${number.toFixed(1)} MiB`
+    }
+
+    /**
+     * Пилюля с заливкой для статуса Vision и движка.
+     *
+     * `Badge` рисует только обводку и знает три статуса оценки («ok/tight/no»),
+     * а здесь нужны ещё «проектор найден», «нет движка» и «выключено», поэтому
+     * тон задаётся отдельно, а фон — полупрозрачная заливка того же цвета.
+     */
+    function MmPill(props: any): any {
+      const c = props.c
+      const tone = String(props.tone || 'muted')
+      const color = tone === 'ok' ? c.ok : tone === 'warn' ? c.warn : tone === 'bad' ? c.bad : tone === 'accent' ? c.accent : c.muted
+      const filled = tone === 'ok' || tone === 'warn' || tone === 'bad' || tone === 'accent'
+      return h(
+        'span',
+        {
+          title: props.title || undefined,
+          style: {
+            fontSize: 11,
+            fontWeight: 700,
+            padding: '1px 8px',
+            borderRadius: 999,
+            border: `1px solid ${filled ? color : c.fieldBorder}`,
+            color: filled ? color : c.faint,
+            background: filled ? `${color}${c.dark ? '2b' : '18'}` : 'transparent',
+            whiteSpace: 'nowrap' as const,
+          },
+        },
+        props.label,
+      )
+    }
+
+    /**
+     * Статус Vision.
+     *
+     * `Ready` появляется только после того, как llama-server реально поднялся и
+     * подтвердил модальность: найденный файл проектора даёт «Projector found».
+     * Без установленного движка проектор бесполезен, поэтому «Engine not
+     * installed» важнее «Projector found» — иначе панель обещала бы
+     * работоспособный Vision при отсутствующем `llama-server`.
+     */
+    function mediaStatus(mm: any): any {
+      const server = (mm && mm.server) || {}
+      const resources = mm && mm.resources ? mm.resources : null
+      const selection = resources && resources.multimodal ? resources.multimodal : null
+      const status = String((selection && selection.status) || '')
+      const engineInstalled = Boolean(mm && mm.engine && mm.engine.installed)
+      const confirmed = Boolean(server.vision)
+      if (!mm || !mm.enabled) return { key: 'mm.vision.disabled', tone: 'muted' }
+      if (server.running && confirmed) return { key: 'mm.vision.ready', tone: 'ok' }
+      if (!engineInstalled && selection && selection.path) return { key: 'mm.vision.noEngine', tone: 'warn' }
+      if (!server.running && status === 'available') return { key: 'mm.vision.projector', tone: 'accent' }
+      if (status === 'missing') return { key: 'mm.vision.missing', tone: 'muted' }
+      if (status === 'mismatch') return { key: 'mm.vision.mismatch', tone: 'warn' }
+      if (status === 'unsupported') return { key: 'mm.vision.unsupported', tone: 'warn' }
+      if (!engineInstalled) return { key: 'mm.vision.noEngine', tone: 'muted' }
+      if (status === 'available') return { key: 'mm.vision.projector', tone: 'accent' }
+      return { key: 'mm.vision.unknown', tone: 'muted' }
+    }
+
+    /** Состояние установки `llama-server`: заголовок секции и кнопки. */
+    function engineStatus(mm: any): any {
+      const job = mm && mm.engine ? mm.engine.job : null
+      if (job && job.status === 'running') return { key: 'mm.engine.status.installing', tone: 'warn', running: true }
+      if (mm && mm.engine && mm.engine.installed) return { key: 'mm.engine.status.installed', tone: 'ok', running: false }
+      if (job && job.status === 'error') return { key: 'mm.engine.status.error', tone: 'bad', running: false }
+      if (job && job.status === 'cancelled') return { key: 'mm.engine.status.cancelled', tone: 'muted', running: false }
+      return { key: 'mm.engine.status.missing', tone: 'muted', running: false }
+    }
+
+    /**
+     * Маленькая пилюля Vision для карточки модели.
+     *
+     * `available` + флаг — проектор подходит и умеет эту модальность; `mismatch`
+     * и `unsupported` — файл есть, но не подойдёт; `missing`/`disabled` —
+     * модальность просто недоступна, поэтому пилюля приглушена.
+     */
+    function MmBadges(props: any): any {
+      const c = props.c
+      const t = props.t
+      const multimodal = props.multimodal
+      if (!multimodal) return null
+      const status = String(multimodal.status || '')
+      const tone = (flag: boolean): string => {
+        if (status === 'available' && flag) return 'ok'
+        if (status === 'mismatch' || status === 'unsupported') return 'warn'
+        return 'muted'
+      }
+      const title = status ? t(`mm.status.${status}`) : undefined
+      return h(
+        'div',
+        { style: { display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' as const } },
+        h(MmPill, { c, tone: tone(Boolean(multimodal.vision)), label: t('mm.badge.vision'), title }),
+      )
+    }
+
+    /**
+     * Подсекция «Мультимодальность».
+     *
+     * Показывает и настраивает локальный `llama-server` с проектором `mmproj`:
+     * готовность Vision, установку движка, выбор проектора и расчёт
+     * ресурсов под медиа-запрос. Все цифры приходят из `/state`; клиент только
+     * рисует их и отправляет действия.
+     */
+    function MultimodalPanel(props: any): any {
+      const s = props.s
+      const c = props.c
+      const t = props.t
+      const mm = props.mm
+      if (!mm) return null
+
+      const settings = props.settings || {}
+      const engine = mm.engine || {}
+      const server = mm.server || {}
+      const resources = mm.resources || null
+      const estimate = resources ? resources.estimate || null : null
+      const selection = resources ? resources.multimodal || null : null
+      const job = engine.job || null
+      const state = engineStatus(mm)
+      const engineRunning = Boolean(state.running)
+      const vision = mediaStatus(mm)
+      const percent = job && job.total > 0 ? Math.min(100, Math.round((job.received / job.total) * 100)) : 0
+      const stageText = !job
+        ? ''
+        : job.status === 'done'
+          ? t('mm.engine.done')
+          : job.status === 'cancelled'
+            ? t('mm.engine.cancelled')
+            : job.status === 'error'
+              ? t('mm.engine.error', { error: job.error || '—' })
+              : t(`mm.engine.stage.${job.stage}`, {
+                  file: job.file || '…',
+                  received: formatBytes(job.received),
+                  total: job.total ? formatBytes(job.total) : '—',
+                })
+      const manifest = engine.manifest || null
+      const projectors = props.projectors || null
+      const candidates = (projectors && projectors.candidates) || []
+      const projectorPath = (selection && selection.path) || (projectors && projectors.path) || ''
+      const projectorSize = Number((estimate && estimate.mmprojBytes) || 0)
+      const manualPath = settings.mmprojMap && props.modelId ? settings.mmprojMap[props.modelId] : ''
+      const context = estimate ? estimate.context || null : null
+      const checked = props.checked || null
+      const picker = props.picker || null
+      // Скачивание проектора идёт общим механизмом загрузок: показываем живую
+      // полосу прямо в блоке проектора, иначе кнопка «Скачать» выглядела бы
+      // как «ничего не произошло».
+      const mmJob = (props.jobs || []).find(
+        (entry: any) => entry && entry.kind === 'mmproj' && entry.status === 'running',
+      ) || null
+      const mmJobPercent = mmJob && mmJob.total > 0 ? Math.min(100, Math.round((mmJob.received / mmJob.total) * 100)) : 0
+      // Железо могло ещё не определиться: тогда оценка VRAM/RAM — CPU-худший
+      // случай, и показывать её как финальную нельзя.
+      const memory = props.memory || null
+      const limitsKnown = resources ? resources.limitsKnown !== false : true
+      // `recommendFits === false` — не помещается даже минимальный контекст:
+      // это сильнее общего `oomRisk`, рекомендация проблему не решает.
+      const insufficient = Boolean(estimate && estimate.recommendFits === false)
+
+      return h(
+        'div',
+        { style: s.card },
+
+        /* a) заголовок и статус движка */
+        h(
+          'div',
+          { style: s.row },
+          h('div', { style: { ...s.cardTitle, flex: '1 1 auto' } }, t('mm.title')),
+          h(MmPill, { c, tone: state.tone, label: t(state.key) }),
+        ),
+        h('div', { style: s.hint }, t('mm.subtitle')),
+
+        /* e) готовность модальностей */
+        h(
+          'div',
+          { style: s.row },
+          h(MmPill, { c, tone: vision.tone, label: t(vision.key), title: projectorPath || undefined }),
+        ),
+        h('div', { style: s.row }, h(MmPill, { c, tone: 'muted', label: t('mm.audio.unsupported') })),
+
+        /* b) настройки */
+        h(
+          'div',
+          { style: s.grid },
+          h(
+            Field,
+            { s, label: t('mm.enabled'), hint: t('mm.enabled.hint') },
+            h(CheckboxLine, {
+              s,
+              checked: Boolean(mm.enabled),
+              onChange: (value: boolean) => props.onToggle(value),
+              text: t('mm.enabled.on'),
+            }),
+          ),
+          h(
+            Field,
+            { s, label: t('mm.resourceMode'), hint: t('mm.resourceMode.hint') },
+            h(Select, {
+              s,
+              c,
+              value: mm.resourceMode === 'manual' ? 'manual' : 'auto',
+              options: [
+                { value: 'auto', label: t('mm.resourceMode.auto') },
+                { value: 'manual', label: t('mm.resourceMode.manual') },
+              ],
+              onChange: (value: string) => props.onResourceMode(value),
+            }),
+          ),
+          h(
+            Field,
+            { s, label: t('mm.engine.build'), hint: t('mm.engine.build.hint') },
+            h(Select, {
+              s,
+              c,
+              value: mm.serverBuild || 'auto',
+              options: [
+                { value: 'auto', label: t('mm.engine.build.auto') },
+                { value: 'cuda13', label: t('mm.engine.build.cuda13') },
+                { value: 'cuda12', label: t('mm.engine.build.cuda12') },
+                { value: 'vulkan', label: t('mm.engine.build.vulkan') },
+                { value: 'cpu', label: t('mm.engine.build.cpu') },
+              ],
+              onChange: (value: string) => props.onBuild(value),
+            }),
+          ),
+          h(
+            Field,
+            { s, label: t('mm.imagesMax'), hint: t('mm.imagesMax.hint') },
+            h(NumberField, {
+              s,
+              value: mm.imagesMax ?? 4,
+              min: 1,
+              max: 16,
+              step: 1,
+              disabled: !mm.enabled,
+              onCommit: (value: number) => props.onImagesMax(value),
+            }),
+          ),
+          h(
+            Field,
+            { s, label: t('mm.mmprojOnGpu'), hint: t('mm.mmprojOnGpu.hint') },
+            h(CheckboxLine, {
+              s,
+              checked: Boolean(mm.mmprojOnGpu),
+              onChange: (value: boolean) => props.onMmprojOnGpu(value),
+              text: t('mm.mmprojOnGpu.on'),
+            }),
+          ),
+        ),
+
+        /* c) движок llama-server */
+        h(
+          'div',
+          { style: s.picker },
+          h(
+            'div',
+            { style: s.row },
+            h('div', { style: { ...s.label, flex: '1 1 auto' } }, t('mm.section.engine')),
+            h(MmPill, { c, tone: state.tone, label: t(state.key) }),
+          ),
+          h(
+            'div',
+            { style: s.row },
+            h('div', { style: { ...s.mono, flex: '1 1 260px', wordBreak: 'break-all' as const } }, engine.dir || '—'),
+            h('div', { style: s.cardMeta }, t('mm.engine.platform', { platform: engine.platform || '—' })),
+          ),
+          h(
+            'div',
+            { style: s.cardMeta },
+            manifest
+              ? t('mm.engine.installedAt', {
+                  variant: t(`mm.engine.build.${manifest.variant || 'auto'}`),
+                  size: formatBytes(manifest.size),
+                })
+              : t('mm.engine.selected', { variant: t(`mm.engine.build.${engine.variant || 'auto'}`) }),
+          ),
+          engine.cudaDlls && engine.cudaDlls.length
+            ? h('div', { style: s.hint }, t('mm.engine.cudaDlls', { count: engine.cudaDlls.length }))
+            : null,
+          h(
+            'div',
+            { style: s.row },
+            h(
+              'button',
+              {
+                style: s.buttonPrimary,
+                disabled: engineRunning || props.busy === 'mm-engine',
+                onClick: () => props.onEngineInstall(),
+              },
+              engineRunning ? t('mm.engine.installing', { percent }) : t('mm.engine.install'),
+            ),
+            engineRunning
+              ? h('button', { style: s.button, onClick: () => props.onEngineCancel() }, t('mm.engine.cancel'))
+              : null,
+            h(
+              'button',
+              {
+                style: s.buttonDangerGhost,
+                disabled: engineRunning || !engine.installed || props.busy === 'mm-engine-remove',
+                onClick: () => props.onEngineRemove(),
+              },
+              props.busy === 'mm-engine-remove' ? t('mm.engine.removing') : t('mm.engine.remove'),
+            ),
+          ),
+          job
+            ? h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                h(
+                  'div',
+                  { style: s.progress },
+                  h('div', {
+                    style: {
+                      ...s.progressBar,
+                      width: `${job.status === 'running' ? percent : 100}%`,
+                      background: job.status === 'error' ? c.bad : job.status === 'cancelled' ? c.warn : c.accent,
+                    },
+                  }),
+                ),
+                h('div', { style: { ...s.cardMeta, color: job.status === 'error' ? c.bad : c.muted } }, stageText),
+              )
+            : null,
+        ),
+
+        /* d) проектор mmproj */
+        h(
+          'div',
+          { style: s.picker },
+          h(
+            'div',
+            { style: s.row },
+            h('div', { style: { ...s.label, flex: '1 1 auto' } }, t('mm.section.projector')),
+            projectorPath
+              ? h(MmPill, { c, tone: 'ok', label: t('mm.proj.found') })
+              : h(MmPill, { c, tone: 'muted', label: t('mm.proj.none') }),
+          ),
+          projectorPath
+            ? h('div', { style: { ...s.mono, wordBreak: 'break-all' as const } }, projectorPath)
+            : null,
+          h(
+            'div',
+            { style: s.cardMeta },
+            projectorPath
+              ? t('mm.proj.meta', {
+                  size: formatBytes(projectorSize),
+                  mode: manualPath ? t('mm.proj.manual') : t('mm.proj.auto'),
+                })
+              : t('mm.proj.hint'),
+          ),
+          selection && selection.vision
+            ? h(
+                'div',
+                { style: s.row },
+                selection.vision ? h(MmPill, { c, tone: 'accent', label: t('mm.badge.vision') }) : null,
+              )
+            : null,
+          selection && (selection.reasons || []).length
+            ? h(
+                'div',
+                { style: { ...s.hint, color: c.warn } },
+                ...selection.reasons.slice(0, 4).map((reason: string, index: number) =>
+                  h('div', { key: index }, reason),
+                ),
+              )
+            : null,
+
+          h(
+            Field,
+            { s, label: t('mm.proj.path'), hint: t('mm.proj.path.hint') },
+            h(
+              'div',
+              { style: s.row },
+              h('input', {
+                style: s.field,
+                value: props.pathDraft,
+                spellCheck: false,
+                placeholder: t('mm.proj.path.placeholder'),
+                onChange: (event: any) => props.onPathChange(event.target.value),
+                onKeyDown: (event: any) => {
+                  if (event.key === 'Enter') props.onCheck(props.pathDraft)
+                },
+              }),
+              h(
+                'button',
+                {
+                  style: s.button,
+                  disabled: !String(props.pathDraft || '').trim() || props.busy === 'mm-proj-check',
+                  onClick: () => props.onCheck(props.pathDraft),
+                },
+                props.busy === 'mm-proj-check' ? t('mm.proj.checking') : t('mm.proj.check'),
+              ),
+              h('button', { style: s.button, onClick: () => props.onPick() }, t('mm.proj.pick')),
+              h(
+                'button',
+                {
+                  style: s.buttonPrimary,
+                  disabled: !String(props.pathDraft || '').trim() || props.busy === 'mm-proj',
+                  onClick: () => props.onSelect(String(props.pathDraft || '').trim()),
+                },
+                t('mm.proj.choose'),
+              ),
+              manualPath
+                ? h(
+                    'button',
+                    { style: s.button, disabled: props.busy === 'mm-proj', onClick: () => props.onReset() },
+                    t('mm.proj.reset'),
+                  )
+                : null,
+            ),
+          ),
+
+          checked
+            ? h(
+                'div',
+                { style: { ...s.hint, color: checked.ok ? (checked.compatible === false ? c.warn : c.ok) : c.bad } },
+                checked.ok
+                  ? t('mm.proj.checked', {
+                      name: (checked.info && checked.info.name) || props.pathDraft || '—',
+                      size: formatBytes(checked.info && checked.info.size),
+                    })
+                  : t('mm.proj.checkFailed', { error: checked.error || '—' }),
+                ...(checked.ok ? checked.reasons || [] : []).map((reason: string, index: number) =>
+                  h('div', { key: index }, reason),
+                ),
+              )
+            : null,
+
+          h(
+            'div',
+            { style: s.row },
+            h(
+              'button',
+              { style: s.button, disabled: props.busy === 'mm-proj-scan', onClick: () => props.onScan() },
+              props.busy === 'mm-proj-scan' ? t('mm.proj.scanning') : t('mm.proj.scan'),
+            ),
+            h('div', { style: s.cardMeta }, t('mm.proj.candidates', { count: candidates.length })),
+          ),
+          candidates.length
+            ? h(
+                'div',
+                { style: { ...s.list, maxHeight: 240, overflow: 'auto' as const } },
+                ...candidates.map((candidate: any) =>
+                  h(
+                    'div',
+                    { key: candidate.path, style: s.row },
+                    h(
+                      'div',
+                      { style: { flex: '1 1 240px', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 160 } },
+                      h('div', { style: { fontSize: 12 } }, candidate.name),
+                      h(
+                        'div',
+                        { style: s.cardMeta },
+                        `${formatBytes(candidate.size)} · ${candidate.compatible ? t('mm.proj.compatible') : t('mm.proj.incompatible')} · ${t('mm.proj.score', { score: candidate.score })}`,
+                      ),
+                      candidate.reasons && candidate.reasons.length
+                        ? h('div', { style: s.hint }, candidate.reasons.join('; '))
+                        : null,
+                    ),
+                    h(MmPill, { c, tone: candidate.hasVision ? 'accent' : 'muted', label: t('mm.badge.vision') }),
+                    h(
+                      'button',
+                      {
+                        style: s.buttonPrimary,
+                        disabled: !candidate.compatible || props.busy === 'mm-proj',
+                        onClick: () => props.onSelect(candidate.path),
+                      },
+                      t('mm.proj.choose'),
+                    ),
+                  ),
+                ),
+              )
+            : projectors && projectors.ok
+              ? h('div', { style: s.cardMeta }, t('mm.proj.noCandidates'))
+              : null,
+
+          /* Прогресс скачивания проектора: задача живёт в общем списке загрузок
+             (`kind: 'mmproj'`), поэтому полоса обновляется вместе с /state. */
+          mmJob
+            ? h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                h(
+                  'div',
+                  { style: s.progress },
+                  h('div', { style: { ...s.progressBar, width: `${mmJobPercent}%` } }),
+                ),
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  `${mmJob.file} · ${t('download.progress', {
+                    received: formatBytes(mmJob.received),
+                    total: mmJob.total ? formatBytes(mmJob.total) : '—',
+                    percent: mmJobPercent,
+                  })}`,
+                ),
+              )
+            : null,
+        ),
+
+        /* f) ресурсы мультимодального запроса */
+        h(
+          'div',
+          { style: s.picker },
+          h(
+            'div',
+            { style: s.row },
+            h('div', { style: { ...s.label, flex: '1 1 auto' } }, t('mm.section.resources')),
+            // Пока железо не определено, оценка VRAM/RAM — CPU-худший случай:
+            // это отдельная пилюля, а не «финальные» цифры.
+            !limitsKnown ? h(MmPill, { c, tone: 'warn', label: t('mm.res.limitsUnknown.short') }) : null,
+            limitsKnown && insufficient ? h(MmPill, { c, tone: 'bad', label: t('mm.res.insufficient') }) : null,
+          ),
+          memory && (memory.backend === 'llama-server' || memory.mode === 'server')
+            ? h(
+                'div',
+                { style: s.cardMeta },
+                t('mm.memory.engine', {
+                  variant: (memory.server && memory.server.variant) || '—',
+                }),
+              )
+            : null,
+          resources && estimate
+            ? h(
+                React.Fragment,
+                null,
+                limitsKnown
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h(Meter, {
+                        s,
+                        c,
+                        total: estimate.vramAvailBytes,
+                        used: estimate.vramBytes,
+                        caption: t('mm.res.vram', {
+                          need: formatGb(estimate.vramBytes),
+                          avail: formatGb(estimate.vramAvailBytes),
+                        }),
+                      }),
+                      h(Meter, {
+                        s,
+                        c,
+                        total: estimate.ramAvailBytes,
+                        used: estimate.ramBytes,
+                        caption: t('mm.res.ram', {
+                          need: formatGb(estimate.ramBytes),
+                          avail: formatGb(estimate.ramAvailBytes),
+                        }),
+                      }),
+                    )
+                  : h('div', { style: { ...s.hint, color: c.warn } }, t('mm.res.limitsUnknown')),
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  t('mm.res.parts', {
+                    kv: formatBytes(estimate.kvCacheBytes),
+                    proj: formatBytes(estimate.mmprojBytes),
+                    media: formatBytes(estimate.mediaBufferBytes),
+                  }),
+                ),
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  t('mm.res.projSplit', {
+                    vram: formatBytes(estimate.mmprojVramBytes),
+                    ram: formatBytes(estimate.mmprojRamBytes),
+                  }),
+                ),
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  t('mm.res.mediaTokens', { visual: estimate.visualTokens || 0 }),
+                ),
+                context
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h(
+                        'div',
+                        { style: s.cardMeta },
+                        t('mm.res.context', { total: context.total, capacity: context.capacity }),
+                      ),
+                      h(
+                        'div',
+                        { style: s.cardMeta },
+                        t('mm.res.contextParts', {
+                          system: context.system,
+                          history: context.history,
+                          current: context.current,
+                          media: context.media,
+                          reserved: context.reservedOutput,
+                        }),
+                      ),
+                      limitsKnown
+                        ? h(
+                            'div',
+                            { style: s.cardMeta },
+                            t('mm.res.contextSizes', {
+                              requested: resources.requestedContextSize,
+                              actual: resources.contextSize,
+                              recommended: resources.recommendedContextSize,
+                            }),
+                          )
+                        : null,
+                    )
+                  : null,
+                // «Недостаточно памяти» сильнее общего oomRisk: рекомендация не
+                // спасает, если даже минимальный контекст не помещается.
+                limitsKnown && insufficient
+                  ? h('div', { style: { ...s.hint, color: c.bad } }, t('mm.res.insufficient.hint'))
+                  : null,
+                limitsKnown && !insufficient && estimate.oomRisk
+                  ? h('div', { style: { ...s.hint, color: c.bad } }, t('mm.res.oom'))
+                  : null,
+                estimate.approximate ? h('div', { style: s.hint }, t('mm.res.approximate')) : null,
+                h(
+                  'div',
+                  { style: s.row },
+                  h(
+                    'button',
+                    {
+                      style: s.button,
+                      // Без определённого железа и при нехватке памяти рекомендация
+                      // бессмысленна: кнопка не должна обещать решение.
+                      disabled:
+                        !limitsKnown ||
+                        insufficient ||
+                        !resources.recommendedContextSize ||
+                        props.busy === 'save',
+                      onClick: () => props.onApplyRecommended(),
+                    },
+                    t('mm.res.applyRecommended'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: s.buttonPrimary,
+                      disabled: props.busy === 'mm-load' || props.busy === 'mm-unload',
+                      onClick: () => props.onLoad(),
+                    },
+                    props.busy === 'mm-load' ? t('mm.res.loading') : t('mm.res.load'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      style: s.button,
+                      disabled: props.busy === 'mm-unload' || !server.running,
+                      onClick: () => props.onUnload(),
+                    },
+                    props.busy === 'mm-unload' ? t('mm.res.unloading') : t('mm.res.unload'),
+                  ),
+                ),
+              )
+            : h('div', { style: s.cardMeta }, t('mm.res.none')),
+
+          /* g) измеренные сервером числа */
+          server.running
+            ? h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
+                h('div', { style: s.label }, t('mm.server.title')),
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  t('mm.server.running', { pid: server.pid || '—', port: server.port || '—' }),
+                ),
+                h('div', { style: s.cardMeta }, t('mm.server.variant', { variant: server.variant || '—' })),
+                typeof server.layersTotal === 'number'
+                  ? h(
+                      'div',
+                      { style: s.cardMeta },
+                      t('mm.server.layers', { offloaded: server.layersOffloaded ?? '—', total: server.layersTotal }),
+                    )
+                  : null,
+                h(
+                  'div',
+                  { style: s.cardMeta },
+                  t('mm.server.buffers', {
+                    model: server.modelBufferMiB ?? '—',
+                    kv: server.kvCacheMiB ?? '—',
+                    compute: server.computeBufferMiB ?? '—',
+                    media: server.mediaBufferMiB ?? '—',
+                    host: server.hostModelMiB ?? '—',
+                  }),
+                ),
+                // Точный расход VRAM из логов: `vramUsedMiB` уже включает
+                // проектор, а объём устройства приходит из строки старта.
+                server.deviceTotalMiB != null
+                  ? h(
+                      'div',
+                      { style: s.cardMeta },
+                      t('mm.server.measured', {
+                        used: formatMiB(server.vramUsedMiB),
+                        total: formatMiB(server.deviceTotalMiB),
+                        free: formatMiB(server.deviceFreeMiB),
+                      }),
+                    )
+                  : h(
+                      'div',
+                      { style: s.cardMeta },
+                      t('mm.server.vram', { size: formatMiB(server.vramUsedMiB) }),
+                    ),
+                server.mmprojMiB != null
+                  ? h(
+                      'div',
+                      { style: s.cardMeta },
+                      t('mm.server.mmproj', { size: formatMiB(server.mmprojMiB) }),
+                    )
+                  : null,
+                server.mmprojPath
+                  ? h('div', { style: { ...s.mono, wordBreak: 'break-all' as const } }, server.mmprojPath)
+                  : null,
+              )
+            : h('div', { style: s.cardMeta }, t('mm.server.stopped')),
+        ),
+
+        /* инлайн-пикер файла проектора */
+        picker
+          ? h(
+              'div',
+              { style: s.picker },
+              h(
+                'div',
+                { style: s.row },
+                h(
+                  'div',
+                  { style: { ...s.mono, flex: '1 1 240px', wordBreak: 'break-all' as const } },
+                  picker.data ? picker.data.path : t('picker.reading'),
+                ),
+                h(
+                  'button',
+                  {
+                    style: s.button,
+                    disabled: !picker.data || !picker.data.parent,
+                    onClick: () => props.onNavigate(picker.data && picker.data.parent),
+                  },
+                  t('btn.up'),
+                ),
+                h('button', { style: s.button, onClick: () => props.onClosePicker() }, t('common.close')),
+              ),
+              picker.data && picker.data.drives && picker.data.drives.length
+                ? h(
+                    'div',
+                    { style: s.row },
+                    ...picker.data.drives.map((drive: string) =>
+                      h('button', { key: drive, style: s.buttonGhost, onClick: () => props.onNavigate(drive) }, drive),
+                    ),
+                  )
+                : null,
+              h(
+                'div',
+                { style: { ...s.list, maxHeight: 200, overflow: 'auto' as const } },
+                ...((picker.data && picker.data.dirs) || []).map((dir: any) =>
+                  h(
+                    'div',
+                    {
+                      key: dir.path,
+                      style: { ...s.row, cursor: 'pointer', padding: '2px 0' },
+                      onClick: () => props.onNavigate(dir.path),
+                    },
+                    h('span', { style: s.cardMeta }, '📁'),
+                    h('span', { style: { fontSize: 12 } }, dir.name),
+                  ),
+                ),
+                ...((picker.data && picker.data.files) || []).map((file: any) =>
+                  h(
+                    'div',
+                    { key: file.name, style: { ...s.row, cursor: 'pointer', padding: '2px 0' } },
+                    h('span', { style: s.cardMeta }, '📄'),
+                    h('span', { style: { fontSize: 12, flex: '1 1 auto' } }, file.name),
+                    h('span', { style: s.cardMeta }, formatBytes(file.size)),
+                    h(
+                      'button',
+                      {
+                        style: s.buttonPrimary,
+                        onClick: () =>
+                          props.onPickFile(picker.data ? joinPath(picker.data.path, file.name) : file.name),
+                      },
+                      t('mm.proj.pickFile'),
+                    ),
+                  ),
+                ),
+                picker.data && !(picker.data.dirs || []).length && !(picker.data.files || []).length
+                  ? h('div', { style: s.cardMeta }, t('mm.pick.empty'))
+                  : null,
+              ),
+            )
+          : null,
+      )
+    }
+
     /* ------------------------------------------------------- главный экран */
 
     function SettingsCard(props: any): any {
@@ -2997,6 +4354,11 @@ window.__ModuleLoader__.load({
       const [cudaDraft, setCudaDraft] = React.useState('')
       const [cudaScan, setCudaScan] = React.useState(null)
       const [cudaWarn, setCudaWarn] = React.useState(null)
+      // Мультимодальность: ручной путь к проектору, ответ mmproj/info и список
+      // кандидатов. Остальное (движок, сервер, ресурсы) приходит в /state.
+      const [mmProjPath, setMmProjPath] = React.useState('')
+      const [mmProjInfo, setMmProjInfo] = React.useState(null)
+      const [mmProjList, setMmProjList] = React.useState(null)
       const [query, setQuery] = React.useState('')
       const [search, setSearch] = React.useState(null)
       // Фильтры поиска по HF: границы в миллиардах параметров и сортировка.
@@ -3229,6 +4591,11 @@ window.__ModuleLoader__.load({
           } else if (field === 'cuda') {
             setCudaDraft(target)
             void save({ cudaTargetMode: 'custom', cudaRuntimeDir: target })
+          } else if (field === 'mmproj') {
+            // Пикер проектора только заполняет черновик: сохранение идёт через
+            // mmproj/select, чтобы сервер проверил совместимость до записи.
+            setMmProjPath(target)
+            setMmProjInfo(null)
           }
         },
         [picker, save],
@@ -3341,19 +4708,30 @@ window.__ModuleLoader__.load({
       }, [load, t])
 
       /**
-       * Живой опрос памяти.
+       * Живой опрос состояния.
        *
        * /state читает VRAM/RAM заново при каждом запросе, поэтому панель
-       * обновляет бейдж и счётчики без перезагрузки страницы. Обновляем только
-       * `memory`: черновики полей и остальные данные не трогаем.
+       * обновляет бейдж и счётчики без перезагрузки страницы. Заодно обновляем
+       * мультимодальный блок (движок, сервер, проектор и ресурсы) и задачу CUDA:
+       * прогресс установки и статус Vision меняются на сервере сами,
+       * без действий пользователя. Настройки и черновики полей не трогаем.
        */
       const refreshMemory = React.useCallback(async () => {
         try {
           const next = await getJson('state')
-          if (!next || !next.memory) return
-          setData((current: any) => (current ? { ...current, memory: next.memory } : next))
+          if (!next) return
+          setData((current: any) => {
+            if (!current) return next
+            return {
+              ...current,
+              ...(next.memory ? { memory: next.memory } : {}),
+              ...(next.multimodal ? { multimodal: next.multimodal } : {}),
+              ...(next.cuda ? { cuda: next.cuda } : {}),
+              ...(next.cudaJob !== undefined ? { cudaJob: next.cudaJob } : {}),
+            }
+          })
         } catch {
-          /* опрос памяти не должен ломать панель настроек */
+          /* опрос состояния не должен ломать панель настроек */
         }
       }, [])
 
@@ -3363,6 +4741,43 @@ window.__ModuleLoader__.load({
         }, 3000)
         return () => clearInterval(timer)
       }, [refreshMemory])
+
+      // Черновик пути проектора заполняется текущим ручным выбором модели:
+      // «Проверить» и «Выбрать» работают сразу после открытия карточки. Пустое
+      // поле пользователя не перезаписывается — эффект зависит только от
+      // сохранённого выбора, а не от каждого рендера.
+      const mmManualPath =
+        data && data.settings && data.settings.mmprojMap && data.multimodal && data.multimodal.resources
+          ? String(data.settings.mmprojMap[data.multimodal.resources.modelId] || '')
+          : ''
+      React.useEffect(() => {
+        if (!mmManualPath) return
+        setMmProjPath((current: string) => current || mmManualPath)
+      }, [mmManualPath])
+
+      // Кандидаты в проекторы подгружаются один раз на модель: без этого блок
+      // «Проектор» выглядел бы пустым до нажатия «Найти проекторы». Это не
+      // поллинг — запрос уходит только при смене модели, а сервер кэширует
+      // разбор заголовков на минуту.
+      const mmListModel =
+        data && data.multimodal && data.multimodal.resources
+          ? String(data.multimodal.resources.modelId || '')
+          : ''
+      React.useEffect(() => {
+        if (!mmListModel) return undefined
+        let cancelled = false
+        void (async () => {
+          try {
+            const result = await getJson(`mmproj?model=${encodeURIComponent(mmListModel)}`)
+            if (!cancelled) setMmProjList(result)
+          } catch {
+            /* список кандидатов не критичен: его можно запросить кнопкой */
+          }
+        })()
+        return () => {
+          cancelled = true
+        }
+      }, [mmListModel])
 
       /* ---- CUDA Runtime ---- */
 
@@ -3483,6 +4898,288 @@ window.__ModuleLoader__.load({
         },
         [save],
       )
+
+      /* ---- мультимодальность ---- */
+
+      /**
+       * Модель, к которой относятся проектор и расчёт ресурсов.
+       *
+       * Сервер уже выбрал модель для `/state` (`resources.modelId`), поэтому
+       * ручной выбор проектора и «Проверить загрузку» идут ровно по ней же, а
+       * не по первому попавшемуся файлу каталога.
+       */
+      const mmModelId = React.useCallback((): string => {
+        const mmState = data && data.multimodal ? data.multimodal : null
+        const resources = mmState && mmState.resources ? mmState.resources : null
+        if (resources && resources.modelId) return String(resources.modelId)
+        const selected = data && data.settings ? String(data.settings.selectedModel || '') : ''
+        if (selected) return selected
+        const first = data && data.models ? data.models[0] : null
+        return first ? String(first.id) : ''
+      }, [data])
+
+      const setMmEnabled = React.useCallback(
+        (value: boolean) => {
+          void save({ multimodal: value })
+        },
+        [save],
+      )
+
+      const setMmResourceMode = React.useCallback(
+        (value: string) => {
+          void save({ resourceMode: value === 'manual' ? 'manual' : 'auto' })
+        },
+        [save],
+      )
+
+      const setMmBuild = React.useCallback(
+        (value: string) => {
+          void save({ mmServerBuild: value })
+        },
+        [save],
+      )
+
+      const setMmprojOnGpu = React.useCallback(
+        (value: boolean) => {
+          void save({ mmprojOnGpu: value })
+        },
+        [save],
+      )
+
+      const setMmImagesMax = React.useCallback(
+        (value: number) => {
+          void save({ imagesMax: value })
+        },
+        [save],
+      )
+
+      const changeMmProjPath = React.useCallback((value: string) => {
+        setMmProjPath(value)
+        setMmProjInfo(null)
+      }, [])
+
+      /** Установка `llama-server`: прогресс приходит в `engine.job` из /state. */
+      const installEngine = React.useCallback(async () => {
+        setBusy('mm-engine')
+        try {
+          const variant = data && data.multimodal ? data.multimodal.serverBuild : 'auto'
+          const result = await postJson('multimodal/engine', { variant })
+          if (!result || !result.ok) {
+            if (result && result.code === 'disclaimer-required') setDisclaimerOpen(true)
+            setError((result && result.error) || t('mm.engine.err.start'))
+            return
+          }
+          setError(null)
+          await load()
+        } catch (failure) {
+          setError(message(failure))
+        } finally {
+          setBusy(null)
+        }
+      }, [data, load, t])
+
+      const cancelEngine = React.useCallback(async () => {
+        try {
+          const result = await postJson('multimodal/engine/cancel', {})
+          if (result && result.ok === false) setError(result.error || t('mm.engine.err.cancel'))
+          else setError(null)
+          await load()
+        } catch (failure) {
+          setError(message(failure))
+        }
+      }, [load, t])
+
+      const removeEngine = React.useCallback(async () => {
+        setBusy('mm-engine-remove')
+        try {
+          const result = await postJson('multimodal/engine/remove', {})
+          if (!result || !result.ok) {
+            setError((result && result.error) || t('mm.engine.err.remove'))
+            return
+          }
+          if (result.state) setData(result.state)
+          else await load()
+          setError(null)
+          setNotice(t('mm.engine.removed'))
+        } catch (failure) {
+          setError(message(failure))
+        } finally {
+          setBusy(null)
+        }
+      }, [load, t])
+
+      /** Сохранение ручного проектора (`path = ''` — сброс к автопоиску). */
+      const selectProjector = React.useCallback(
+        async (path: string) => {
+          const modelId = mmModelId()
+          if (!modelId) {
+            setError(t('mm.proj.noModel'))
+            return
+          }
+          setBusy('mm-proj')
+          try {
+            const result = await postJson('mmproj/select', { model: modelId, path })
+            if (!result || !result.ok) {
+              setError((result && result.error) || t('mm.proj.incompatible'))
+              return
+            }
+            if (result.state) setData(result.state)
+            else await load()
+            // Сервер сбросил кэш решений: список кандидатов пересобирается, а не
+            // пропадает — пользователь видит новый порядок и новый выбор.
+            try {
+              const list = await getJson(`mmproj?model=${encodeURIComponent(modelId)}`)
+              setMmProjList(list)
+            } catch {
+              setMmProjList(null)
+            }
+            setError(null)
+            setNotice(path ? t('mm.proj.selectedNotice') : t('mm.proj.resetNotice'))
+          } catch (failure) {
+            setError(message(failure))
+          } finally {
+            setBusy(null)
+          }
+        },
+        [mmModelId, load, t],
+      )
+
+      /** Разбор одного файла проектора по запросу UI (размер, модальности, совместимость). */
+      const checkProjector = React.useCallback(
+        async (path: string) => {
+          const file = String(path || '').trim()
+          if (!file) return
+          setBusy('mm-proj-check')
+          try {
+            const result = await postJson('mmproj/info', { path: file, model: mmModelId() })
+            setMmProjInfo(result)
+            if (!result || !result.ok) {
+              setError((result && result.error) || t('mm.proj.checkFailed', { error: '—' }))
+              return
+            }
+            setError(null)
+            setNotice(
+              t('mm.proj.checked', {
+                name: (result.info && result.info.name) || file,
+                size: formatBytes(result.info && result.info.size),
+              }),
+            )
+          } catch (failure) {
+            setError(message(failure))
+          } finally {
+            setBusy(null)
+          }
+        },
+        [mmModelId, t],
+      )
+
+      /** Кандидаты в проекторы: GET mmproj отдаёт их вместе с причинами отказа. */
+      const scanProjectors = React.useCallback(async () => {
+        const modelId = mmModelId()
+        if (!modelId) {
+          setError(t('mm.proj.noModel'))
+          return
+        }
+        setBusy('mm-proj-scan')
+        try {
+          const result = await getJson(`mmproj?model=${encodeURIComponent(modelId)}`)
+          setMmProjList(result)
+          setError(null)
+        } catch (failure) {
+          setError(message(failure))
+        } finally {
+          setBusy(null)
+        }
+      }, [mmModelId, t])
+
+      /** Скачивание проектора из репозитория HF: прогресс идёт в общий список загрузок. */
+      const downloadProjector = React.useCallback(
+        async (repo: string, file: string, size: number) => {
+          if (!disclaimerAccepted) {
+            setDisclaimerOpen(true)
+            setNotice(t('disclaimer.gate'))
+            return
+          }
+          setBusy('mm-proj-download')
+          try {
+            const result = await postJson('mmproj/download', { repo, file, size })
+            if (!result || !result.ok) {
+              if (result && result.code === 'disclaimer-required') setDisclaimerOpen(true)
+              setError((result && result.error) || 'download failed')
+              return
+            }
+            setError(null)
+            setNotice(t('mm.proj.downloadNotice', { file }))
+            await load()
+          } catch (failure) {
+            setError(message(failure))
+          } finally {
+            setBusy(null)
+          }
+        },
+        [disclaimerAccepted, load, t],
+      )
+
+      /** «Применить рекомендованный контекст»: рекомендованное значение из /state. */
+      const applyRecommendedContext = React.useCallback(async () => {
+        const mmState = data && data.multimodal ? data.multimodal : null
+        const resources = mmState && mmState.resources ? mmState.resources : null
+        const recommended = resources ? Number(resources.recommendedContextSize || 0) : 0
+        if (!recommended) return
+        const next = await save({ contextSize: recommended })
+        if (next) setNotice(t('mm.res.applied', { value: recommended }))
+      }, [data, save, t])
+
+      /** Предзагрузка модели: «Ready» появляется только после ответа сервера. */
+      const mmLoad = React.useCallback(async () => {
+        const modelId = mmModelId()
+        if (!modelId) {
+          setError(t('mm.proj.noModel'))
+          return
+        }
+        if (!disclaimerAccepted) {
+          setDisclaimerOpen(true)
+          setNotice(t('disclaimer.gate'))
+          return
+        }
+        setBusy('mm-load')
+        try {
+          const result = await postJson('multimodal/load', { model: modelId })
+          if (!result || !result.ok) {
+            if (result && result.code === 'disclaimer-required') setDisclaimerOpen(true)
+            setError((result && result.error) || 'load failed')
+            return
+          }
+          if (result.state) setData(result.state)
+          else await load()
+          setError(null)
+          setNotice(
+            t('mm.res.loaded', {
+              mode: result.mode === 'server' ? t('mm.res.serverMode') : t('mm.res.textMode'),
+              context: result.contextSize || (result.state && result.state.settings && result.state.settings.contextSize) || '—',
+            }),
+          )
+        } catch (failure) {
+          setError(message(failure))
+        } finally {
+          setBusy(null)
+        }
+      }, [disclaimerAccepted, mmModelId, load, t])
+
+      const mmUnload = React.useCallback(async () => {
+        setBusy('mm-unload')
+        try {
+          const result = await postJson('multimodal/unload', {})
+          if (result && result.state) setData(result.state)
+          else await load()
+          setError(null)
+          setNotice(t('mm.res.unloaded'))
+        } catch (failure) {
+          setError(message(failure))
+        } finally {
+          setBusy(null)
+        }
+      }, [load, t])
 
       const runGuarded = React.useCallback((payload: any, estimate: any, run: (override?: any) => void) => {
         // Любое действие со скачиванием или запуском модели проходит через
@@ -3675,13 +5372,20 @@ window.__ModuleLoader__.load({
           label: item.label,
           cardKey,
         }
+        // Установленная копия того же файла: её `multimodal` (проектор и
+        // модальности) показывается пилюлями прямо на карточке каталога.
+        const installedModel = (data.models || []).find((model: any) =>
+          quants.some((entry: any) => model.relative.replace(/\\/g, '/') === (entry.file || entry.name)),
+        )
         return h(ModelCard, {
           key: cardKey,
           s,
           c,
           t,
+          busy,
           item: {
             ...item,
+            multimodal: item.multimodal || (installedModel ? installedModel.multimodal : null),
             quants: quants.map((entry: any) => ({
               ...entry,
               file: entry.file || entry.name,
@@ -3696,6 +5400,9 @@ window.__ModuleLoader__.load({
             setQuantChoice((prev: any) => ({ ...prev, [cardKey]: value }))
             const next = quants.find((entry: any) => entry.quant === value)
             if (kind === 'hf' && next) void refreshEstimate(item.repo, next)
+          },
+          onDownloadProjector: (repo: string, file: string, size: number) => {
+            void downloadProjector(repo, file, size)
           },
           onDownload: () => {
             const estimate = option ? option.estimate || estimates[keyOf(item.repo, option.file || option.name)] : null
@@ -3938,6 +5645,51 @@ window.__ModuleLoader__.load({
             onUse: useCudaDir,
           }),
 
+          h(MultimodalPanel, {
+            s,
+            c,
+            t,
+            mm: data.multimodal,
+            settings,
+            modelId: mmModelId(),
+            projectors: mmProjList,
+            checked: mmProjInfo,
+            pathDraft: mmProjPath,
+            picker: picker && picker.target === 'mmproj' ? picker : null,
+            jobs: data.downloads || [],
+            memory: data.memory,
+            busy,
+            onToggle: setMmEnabled,
+            onResourceMode: setMmResourceMode,
+            onBuild: setMmBuild,
+            onMmprojOnGpu: setMmprojOnGpu,
+            onImagesMax: setMmImagesMax,
+            onEngineInstall: installEngine,
+            onEngineCancel: cancelEngine,
+            onEngineRemove: removeEngine,
+            onSelect: selectProjector,
+            onReset: () => {
+              // Сброс очищает и черновик: иначе в поле остался бы путь, который
+              // сервер уже не использует.
+              setMmProjPath('')
+              setMmProjInfo(null)
+              void selectProjector('')
+            },
+            onCheck: checkProjector,
+            onScan: scanProjectors,
+            onPathChange: changeMmProjPath,
+            onPick: () => void openPicker('mmproj', settings.modelsDir),
+            onPickFile: (target: string) => {
+              pick(target)
+              void checkProjector(target)
+            },
+            onNavigate: navigate,
+            onClosePicker: () => setPicker(null),
+            onApplyRecommended: applyRecommendedContext,
+            onLoad: mmLoad,
+            onUnload: mmUnload,
+          }),
+
           selectedModel
             ? h(
                 'div',
@@ -3992,7 +5744,9 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { style: s.hint }, t('dirs.envNote', { dir: settings.cacheDir })),
-          picker
+          // Пикер проектора рисуется в секции «Мультимодальность»: он выбирает
+          // файл, а не каталог, и не должен появляться среди каталогов.
+          picker && picker.target !== 'mmproj'
             ? h(
                 'div',
                 { style: s.picker },
@@ -4312,6 +6066,7 @@ window.__ModuleLoader__.load({
                         { style: { flex: '1 1 240px', minWidth: 160 } },
                         h('div', { style: s.cardTitle }, model.name),
                         h('div', { style: { ...s.mono, wordBreak: 'break-all' } }, model.relative),
+                        h(MmBadges, { c, t, multimodal: model.multimodal }),
                       ),
                       h('div', { style: { ...s.cardMeta, ...s.mono, flex: '0 1 90px' } }, model.quant || '—'),
                       h('div', { style: { ...s.cardMeta, flex: '0 1 90px', textAlign: 'right' } }, formatBytes(model.size)),

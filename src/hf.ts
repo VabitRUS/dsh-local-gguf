@@ -65,6 +65,12 @@ export interface HfRepo {
   downloads: number
   likes: number
   quants: HfFile[]
+  /**
+   * Мультимодальные проекторы того же репозитория (`mmproj-*.gguf`).
+   * Раньше они отбрасывались как «не модель»; теперь каталог умеет их
+   * находить и скачивать отдельно, не смешивая с квантами весов.
+   */
+  mmproj?: { name: string; size: number }[]
   paramsB: number | null
   paramsLabel: string | null
   contextLength: number | null

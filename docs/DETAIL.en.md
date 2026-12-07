@@ -14,6 +14,28 @@ in a worker thread. No external server, Ollama or localhost endpoint is used.
 4. Use **Search models on Hugging Face** or drop a `.gguf` file into the folder.
 5. Download the quant you need and press **Select** on the model card.
 
+## Multimodal input (Vision)
+
+`node-llama-cpp@3.22.4` — the latest release — has no MTMD: its native addon
+contains no `mtmd`/`clip` symbols and the public API exposes neither `mmproj` nor
+images. For models with a compatible projector the plugin therefore downloads the
+official `llama-server` from the llama.cpp releases (Vulkan/CUDA/CPU depending on
+your hardware) and runs it as a separate process bound to `127.0.0.1` on a random
+port. Plain text models keep the original in-process `node-llama-cpp` path.
+
+- **Vision.** Images from DSH messages are read through `ctx.attachments`,
+  base64-encoded and sent as OpenAI `image_url` content parts. Block order is
+  preserved and several images per message are supported.
+- **Projector.** Compatibility is verified from the GGUF header: projector family
+  (`gemma4v`), projection dimension against the model's `embedding_length`, and
+  the `clip.has_vision_encoder` flag. A file whose name merely contains `mmproj`
+  is never attached blindly.
+- **Resources.** The estimate accounts for weights (including the fact that Gemma
+  3n/4 per-layer embedding tables stay in RAM), per-layer KV cache (shared KV and
+  sliding-window head sizes), the projector, MTMD buffers, visual tokens, system
+  prompt, history and the output reserve. After loading, the panel shows the real
+  buffer sizes parsed from the `llama-server` log.
+
 ## Presets
 
 | Preset | Condition | Quant | Context | Notes |

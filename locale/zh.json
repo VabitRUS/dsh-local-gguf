@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "本地 GGUF（node-llama-cpp）",
-    "description": "通过 node-llama-cpp 在 worker 线程中于 DSH 进程内运行 .gguf 模型。提供量化选择器与精确文件大小、每个模型的显存/内存占用估算、模型放不下时的警告弹窗，以及内置的 Hugging Face GGUF 搜索（支持参数量筛选：2B 以下、2B–5B、6B–9B 或自定义最小/最大范围，并可按趋势/下载量排序）。不使用外部服务器、Ollama 或 localhost 端点。",
+    "description": "通过 node-llama-cpp 在 worker 线程中于 DSH 进程内运行 .gguf 模型。提供量化选择器与精确文件大小、每个模型的显存/内存占用估算、模型放不下时的警告弹窗，以及内置的 Hugging Face GGUF 搜索（支持参数量筛选：2B 以下、2B–5B、6B–9B 或自定义最小/最大范围，并可按趋势/下载量排序）。还支持本地视觉：图像通过 llama-server 原生送入多模态 GGUF 模型，不使用云 API；显存/内存估算会计入 mmproj 投影器、KV 缓存与媒体 token。不使用外部服务器、Ollama 或 localhost 端点。",
     "detail": "docs/DETAIL.md"
   }
 }

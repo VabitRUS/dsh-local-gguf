@@ -29,6 +29,7 @@ import type {
 } from '@deepseek-ai/dsh-llm'
 
 import {
+  audioTokensFor,
   estimate as estimateFit,
   isLighterQuant,
   plan as planFit,
@@ -37,8 +38,18 @@ import {
   readRemoteGgufMeta,
   sortQuants,
   STATUS_LABEL,
+  visualTokensFor,
 } from './gguf.js'
 import type { ComputeMode, Estimate, FitStatus, GgufMeta, Plan, QuantCandidate } from './gguf.js'
+import {
+  checkCompatibility,
+  discoverProjectors,
+  isProjectorName,
+  readProjector,
+} from './mmproj.js'
+import type { MmprojCandidate, MmprojInfo } from './mmproj.js'
+import { cudaDllsIn, installServer, installedServer, pickVariant, removeServer } from './llamaserver.js'
+import type { ServerManifest } from './llamaserver.js'
 import {
   effectiveParamsB,
   formatParamsLabel,
@@ -151,6 +162,21 @@ interface Settings {
   disclaimerVersion: number
   /** Момент принятия в ISO-формате (для аудита в локальном конфиге). */
   disclaimerAcceptedAt: string
+  /* ---- мультимодальность ---- */
+  /** Включена ли нативная передача изображений и аудио в модель. */
+  multimodal: boolean
+  /** Ручной выбор проектора по id модели; пусто — автопоиск рядом с файлом. */
+  mmprojMap: Record<string, string>
+  /** Держать проектор на GPU (llama.cpp: `--mmproj-offload`). */
+  mmprojOnGpu: boolean
+  /** Как считать ресурсы: авто (плагин подбирает контекст) или ручной режим. */
+  resourceMode: 'auto' | 'manual'
+  /** Какую сборку llama-server ставить: авто по платформе и CUDA. */
+  mmServerBuild: 'auto' | 'cuda13' | 'cuda12' | 'vulkan' | 'cpu'
+  /** Сколько изображений максимум уходит в одном запросе. */
+  imagesMax: number
+  /** Максимальная длительность аудио в одном запросе, секунды. */
+  audioMaxSeconds: number
 }
 
 /** Языки, на которые переводятся строки плагина в списке моделей чата. */
@@ -494,6 +520,15 @@ function defaultSettings(): Settings {
     disclaimerAccepted: false,
     disclaimerVersion: 0,
     disclaimerAcceptedAt: '',
+    // Мультимодальность включена по умолчанию, но без проектора ничего не
+    // меняет: текстовые модели продолжают идти прямым путём.
+    multimodal: true,
+    mmprojMap: {},
+    mmprojOnGpu: true,
+    resourceMode: 'auto',
+    mmServerBuild: 'auto',
+    imagesMax: 4,
+    audioMaxSeconds: 60,
   }
 }
 
@@ -576,7 +611,32 @@ function sanitizeSettings(input: AnyRec): Settings {
     disclaimerVersion: clamp(Number(input.disclaimerVersion ?? 0), 0, 1000),
     disclaimerAcceptedAt:
       typeof input.disclaimerAcceptedAt === 'string' ? input.disclaimerAcceptedAt.slice(0, 64) : '',
+    // Новые поля мультимодальности: в старых настройках их нет, поэтому
+    // значения по умолчанию не ломают уже настроенные текстовые модели.
+    multimodal: typeof input.multimodal === 'boolean' ? input.multimodal : true,
+    mmprojMap: normalizeMmprojMap(input.mmprojMap),
+    mmprojOnGpu: typeof input.mmprojOnGpu === 'boolean' ? input.mmprojOnGpu : true,
+    resourceMode: input.resourceMode === 'manual' ? 'manual' : 'auto',
+    mmServerBuild: normalizeServerBuild(input.mmServerBuild),
+    imagesMax: clamp(Number(input.imagesMax ?? 4), 1, 16),
+    audioMaxSeconds: clamp(Number(input.audioMaxSeconds ?? 60), 1, 600),
   }
+}
+
+/** Ручной выбор проектора: только строковые пары, без мусора из старых файлов. */
+function normalizeMmprojMap(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (!value || typeof value !== 'object') return out
+  for (const [key, path] of Object.entries(value as AnyRec)) {
+    if (typeof key !== 'string' || !key) continue
+    if (typeof path !== 'string' || !path.trim()) continue
+    out[key.slice(0, 200)] = path.trim().slice(0, 4096)
+  }
+  return out
+}
+
+function normalizeServerBuild(value: unknown): Settings['mmServerBuild'] {
+  return value === 'cuda13' || value === 'cuda12' || value === 'vulkan' || value === 'cpu' ? value : 'auto'
 }
 
 async function loadSettings(): Promise<Settings> {
@@ -687,6 +747,148 @@ function formatSize(bytes: number, lang: Lang): string {
   const gb = bytes / 1024 ** 3
   if (gb >= 1) return `${gb.toFixed(2)} ${units.gb}`
   return `${Math.round(bytes / 1024 ** 2)} ${units.mb}`
+}
+
+/* ------------------------------------------------------ мультимодальность */
+
+/** Каталог установленного `llama-server`. */
+function serverDir(settings: Settings): string {
+  return path.join(settings.cacheDir, 'llama-server')
+}
+
+/**
+ * Форматы аудио, которые декодирует MTMD.
+ *
+ * llama.cpp читает медиа через miniaudio, а он поддерживает ровно WAV, MP3 и
+ * FLAC. OGG/OPUS/контейнеры (m4a/aac/webm) не декодируются — обещать их
+ * нельзя, иначе пользователь получит непонятную ошибку уже на сервере.
+ * Неподдерживаемый формат отсекается здесь, до запуска модели.
+ */
+const AUDIO_EXTENSIONS: Record<string, string> = {
+  '.wav': 'audio/wav',
+  '.mp3': 'audio/mpeg',
+  '.flac': 'audio/flac',
+}
+
+/**
+ * Расширения, которые вообще являются аудио.
+ *
+ * Отдельно от поддерживаемых: если пользователь прикрепил `.ogg`, модель с
+ * аудио-энкодером обязана сказать «этот формат не поддерживается», а не
+ * молча отправить текстовый хэндл файла. `miniaudio` в llama.cpp декодирует
+ * только WAV/MP3/FLAC, поэтому остальное здесь — повод для понятной ошибки.
+ */
+const AUDIO_KNOWN = new Set([
+  '.wav',
+  '.mp3',
+  '.flac',
+  '.ogg',
+  '.opus',
+  '.m4a',
+  '.aac',
+  '.webm',
+  '.wma',
+  '.aiff',
+  '.aif',
+])
+
+/** Пределы на вложение: защита от гигантских файлов в base64-запросе. */
+const IMAGE_MAX_BYTES = 16 * 1024 * 1024
+const AUDIO_MAX_BYTES = 32 * 1024 * 1024
+
+/** Один блок мультимодального сообщения для воркера. */
+interface MediaPart {
+  type: 'text' | 'image' | 'audio'
+  text?: string
+  /** Base64 без префикса `data:`. */
+  data?: string
+  mediaType?: string
+  name?: string
+}
+
+/**
+ * Хэндл файла, который DSH подставляет вместо вложения.
+ *
+ * Файлы (в отличие от изображений) никогда не доходят до адаптера нативно:
+ * `projectFilesToText` заменяет блок на детерминированный текст с абсолютным
+ * путём к неизменной копии. Аудио в установленной версии DSH — это именно
+ * файл, поэтому единственный способ отдать его модели нативно — распознать
+ * этот хэндл и прочитать байты по указанному пути.
+ */
+const FILE_HANDLE =
+  /\[File ("(?:[^"\\]|\\.)*") \((\d+) bytes, sha256:([0-9a-f]+)\): verbatim read-only copy saved at ("(?:[^"\\]|\\.)*")\./
+
+/** Длительность WAV по заголовку: единственный формат с дешёвым разбором. */
+function wavDurationSeconds(data: Buffer): number | null {
+  if (data.length < 44) return null
+  if (data.toString('latin1', 0, 4) !== 'RIFF' || data.toString('latin1', 8, 12) !== 'WAVE') return null
+  let offset = 12
+  let byteRate = 0
+  let dataSize = 0
+  while (offset + 8 <= data.length) {
+    const id = data.toString('latin1', offset, offset + 4)
+    const size = data.readUInt32LE(offset + 4)
+    if (id === 'fmt ' && offset + 20 <= data.length) {
+      byteRate = data.readUInt32LE(offset + 16)
+    } else if (id === 'data') {
+      dataSize = size
+      break
+    }
+    offset += 8 + size + (size % 2)
+  }
+  if (!byteRate || !dataSize) return null
+  return dataSize / byteRate
+}
+
+/** Разбирает текст на куски: обычный текст и аудио-вложения по хэндлам. */
+function splitAudioHandles(text: string): {
+  kind: 'text' | 'audio'
+  value: string
+  path?: string
+  name?: string
+  /** Формат декодируется MTMD (WAV/MP3/FLAC). */
+  supported?: boolean
+}[] {
+  const out: {
+    kind: 'text' | 'audio'
+    value: string
+    path?: string
+    name?: string
+    supported?: boolean
+  }[] = []
+  let cursor = 0
+  for (;;) {
+    FILE_HANDLE.lastIndex = 0
+    const rest = text.slice(cursor)
+    const match = FILE_HANDLE.exec(rest)
+    if (!match) break
+    const start = cursor + match.index
+    const end = start + match[0].length
+    const ext = path.extname(match[4].slice(1, -1)).toLowerCase()
+    if (start > cursor) out.push({ kind: 'text', value: text.slice(cursor, start) })
+    if (AUDIO_KNOWN.has(ext)) {
+      let name = 'audio'
+      let file = ''
+      try {
+        name = JSON.parse(match[1])
+        file = JSON.parse(match[4])
+      } catch {
+        /* хэндл с экранированием — оставляем как текст */
+      }
+      if (file) out.push({ kind: 'audio', value: text.slice(start, end), path: file, name, supported: Boolean(AUDIO_EXTENSIONS[ext]) })
+      else out.push({ kind: 'text', value: text.slice(start, end) })
+    } else {
+      out.push({ kind: 'text', value: text.slice(start, end) })
+    }
+    cursor = end
+  }
+  if (cursor < text.length) out.push({ kind: 'text', value: text.slice(cursor) })
+  return out.length ? out : [{ kind: 'text', value: text }]
+}
+
+/** Base64 из байтов без лишних копий строк. */
+function toBase64(data: Uint8Array): string {
+  return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64')
 }
 
 /* ------------------------------------------------------------------- модели */
@@ -903,6 +1105,52 @@ class WorkerBridge {
   }
 
   /**
+   * Предзагрузка модели в воркере: подтверждает, что Vision/Audio реально
+   * поднялись. Долгий вызов (загрузка весов и проектора), поэтому только по
+   * явному действию пользователя.
+   */
+  async load(spec: AnyRec): Promise<AnyRec> {
+    return await this.call<AnyRec>({ op: 'load', spec }, 'done')
+  }
+
+  /** Разбор файла проектора: заголовок GGUF, модальности, размер. */
+  async projector(path: string): Promise<AnyRec | null> {
+    if (!this.worker) return null
+    try {
+      return await this.call<AnyRec>({ op: 'mmproj', path }, 'done')
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Состояние запущенного `llama-server`. Короткий таймаут: `/state`
+   * опрашивается панелью, и ожидание ответа не должно её подвешивать.
+   */
+  async serverStatus(): Promise<AnyRec> {
+    if (!this.worker) return { running: false }
+    const timeout = new Promise<AnyRec>((resolve) => {
+      const timer = setTimeout(() => resolve({ running: false, timeout: true }), MEMORY_TIMEOUT_MS)
+      timer.unref?.()
+    })
+    try {
+      return await Promise.race([this.call<AnyRec>({ op: 'server-status' }, 'done'), timeout])
+    } catch {
+      return { running: false }
+    }
+  }
+
+  /** Останавливает `llama-server`, освобождая VRAM процесса. */
+  async serverStop(): Promise<AnyRec> {
+    if (!this.worker) return { ok: true }
+    try {
+      return await this.call<AnyRec>({ op: 'server-stop' }, 'done')
+    } catch {
+      return { ok: false }
+    }
+  }
+
+  /**
    * Выгружает модель из воркера, освобождая RAM/VRAM и файловый дескриптор.
    *
    * Нужно перед удалением `.gguf`: на Windows открытый llama.cpp файл нельзя
@@ -1076,12 +1324,17 @@ const COMPACTION_HEADROOM_TOKENS = 65536
  * ответ. `realCtx` остаётся физическим окном: его использует `stream()`, и
  * лимит ответа никогда не превышает реальный контекст модели.
  */
-function contextBudget(settings: Settings): {
+function contextBudget(
+  settings: Settings,
+  effectiveContext?: number,
+): {
   realCtx: number
   safeMaxTokens: number
   contextWindow: number
 } {
-  const realCtx = Math.max(2048, settings.contextSize)
+  // Авто-режим может урезать контекст под доступную VRAM: DSH обязан видеть
+  // то же окно, что реально получит движок, иначе компакция промахнётся.
+  const realCtx = Math.max(2048, Math.round(effectiveContext ?? settings.contextSize))
   const safeMaxTokens = Math.min(
     Math.max(512, settings.maxTokens),
     Math.max(512, Math.floor(realCtx * 0.25)),
@@ -1124,7 +1377,18 @@ class LocalNodeLlmAdapter extends LlmAdapter {
     // Окно отдаём компенсированным: компакция DSH вычтет свой фиксированный
     // headroom, и без компенсации переключение модели в открытом чате падало с
     // MODEL_SWITCH_COMPACTION_FAILED. Реальный контекст воркера не меняется.
-    const budget = contextBudget(this.plugin.settings)
+    const resources = await this.plugin.resourcesFor(found)
+    const budget = contextBudget(this.plugin.settings, Number(resources.contextSize))
+    // Модальности объявляются только когда проектор совместим и движок
+    // установлен. Иначе DSH прислал бы изображения адаптеру, который не может
+    // их отдать модели, и пользователь получил бы ошибку вместо ответа.
+    const [selection, engine] = await Promise.all([
+      this.plugin.mmprojSelection(found),
+      this.plugin.engineState(),
+    ])
+    const ready = this.plugin.multimodalReady(selection, engine)
+    const inputModalities: string[] = ['text']
+    if (ready && selection.vision) inputModalities.push('image')
     return {
       provider,
       id: found.id,
@@ -1132,6 +1396,7 @@ class LocalNodeLlmAdapter extends LlmAdapter {
       description: found.relative,
       context: { contextWindow: budget.contextWindow },
       defaultMaxTokens: budget.safeMaxTokens,
+      inputModalities,
       reasoning: {
         efforts: [
           { id: 'off', name: 'Off' },
@@ -1159,36 +1424,81 @@ class LocalNodeLlmAdapter extends LlmAdapter {
     }
 
     const settings = this.plugin.settings
-    const budget = contextBudget(settings)
+    const [selection, engine] = await Promise.all([
+      this.plugin.mmprojSelection(found),
+      this.plugin.engineState(),
+    ])
+    const multimodal = this.plugin.multimodalReady(selection, engine)
+    const spec = await this.plugin.specFor(found)
+    const budget = contextBudget(settings, Number(spec.contextSize))
     // Ответ не может быть длиннее реального окна: компенсация нужна только
     // DSH-компакции, воркер должен получить физический лимит.
     const requestedMaxTokens = options.maxTokens ?? settings.maxTokens
     const maxTokens = Math.min(Math.max(1, requestedMaxTokens), budget.realCtx)
+
+    // Сообщения собираются блоками: порядок текста и вложений сохраняется, а
+    // изображения/аудио уходят нативными частями, а не текстовыми заглушками.
+    this.plugin.pendingAudioSeconds = 0
+    const messages: { role: string; parts: MediaPart[] }[] = []
+    for (const raw of options.messages) {
+      const built = await this.plugin.messageParts(raw, {
+        vision: multimodal && selection.vision,
+        audio: multimodal && selection.audio,
+        signal: options.signal,
+      })
+      if (!built.parts.length) continue
+      messages.push({ role: built.role, parts: built.parts })
+    }
+
+    // Оценка контекста: системный промпт и история считаются грубо
+    // (символы/4), медиа — по реальным параметрам проектора. Точные числа
+    // приходят из usage после ответа.
+    let images = 0
+    let currentText = 0
+    let historyText = 0
+    for (const [index, message] of messages.entries()) {
+      const isLast = index === messages.length - 1
+      for (const part of message.parts) {
+        if (part.type === 'image') images += 1
+        else if (part.type === 'text') {
+          const tokens = Math.ceil((part.text?.length ?? 0) / 4)
+          if (isLast) currentText += tokens
+          else historyText += tokens
+        }
+      }
+    }
+    const audioSeconds = this.plugin.pendingAudioSeconds
+    const systemText = this.plugin.systemPrompt(options.system)
+    this.plugin.noteRequest({
+      systemTokens: Math.ceil(systemText.length / 4),
+      historyTokens: historyText,
+      currentTokens: currentText,
+      visualTokens: images
+        ? visualTokensFor(selection.info?.meta ?? null, 1024, 1024, images)
+        : 0,
+      audioTokens: audioSeconds ? audioTokensFor(audioSeconds) : 0,
+      images,
+      audioSeconds,
+    })
+
     const payload = {
       op: 'generate',
-      spec: {
-        modelPath: found.path,
-        // Идентификатор из чата: воркер видит смену модели даже тогда, когда
-        // два разных id указывают на один файл, и выгружает прежнюю до загрузки.
-        modelId: found.id,
-        // Запрошенная модель чата (`options.model`): воркер сверяет её с уже
-        // загруженной и гарантированно сбрасывает старую модель перед новой.
-        model: options.model,
-        contextSize: settings.contextSize,
-        gpuLayers: settings.gpuLayers,
-        flashAttention: settings.flashAttention,
-        kvCacheType: settings.kvCache,
-        threads: settings.threads > 0 ? settings.threads : undefined,
-        computeMode: settings.computeMode,
-      },
+      spec,
       request: {
-        system: this.plugin.systemPrompt(options.system),
-        messages: normalizeMessages(options.messages),
+        system: systemText,
+        messages,
         temperature: options.temperature ?? settings.temperature,
         maxTokens,
         repeatPenalty: settings.repeatPenalty,
         stop: Array.isArray(options.stop) ? [...options.stop] : undefined,
         reasoning: options.reasoningEffort,
+        tools: Array.isArray(options.tools)
+          ? options.tools.map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              parameters: tool.parameters,
+            }))
+          : undefined,
       },
     }
 
@@ -1213,6 +1523,8 @@ interface DownloadJob {
   file: string
   repo?: string
   quant?: string
+  /** `mmproj` — скачивается мультимодальный проектор, а не веса модели. */
+  kind?: 'model' | 'mmproj'
   files: DownloadFile[]
   received: number
   total: number
@@ -1222,8 +1534,7 @@ interface DownloadJob {
 }
 
 /** Задача установки CUDA Runtime: прогресс виден в карточке настроек. */
-interface CudaJob {
-  id: string
+interface CudaJob {  id: string
   status: 'running' | 'done' | 'error' | 'cancelled'
   stage: 'space' | 'resolve' | 'download' | 'extract' | 'apply' | 'detect' | 'done'
   targetDir: string
@@ -1234,6 +1545,20 @@ interface CudaJob {
   total: number
   startedAt: number
   finishedAt?: number
+  error?: string
+}
+
+/** Задача установки движка `llama-server` (мультимодальность). */
+interface EngineJob {
+  id: string
+  status: 'running' | 'done' | 'error' | 'cancelled'
+  stage: 'resolve' | 'download' | 'extract' | 'done'
+  file: string
+  received: number
+  total: number
+  startedAt: number
+  finishedAt?: number
+  variant?: string
   error?: string
 }
 
@@ -1583,6 +1908,23 @@ class LocalNodeLlm {
   private cache: { at: number; models: ModelEntry[] } | null = null
   private readonly metaCache = new Map<string, { at: number; meta: GgufMeta | null }>()
   private readonly hfCache = new Map<string, { at: number; value: HfRepo[] }>()
+  /** Решения по проекторам кэшируются: `/state` опрашивается каждые 3 секунды. */
+  private readonly mmprojCache = new Map<string, { at: number; value: AnyRec }>()
+  /**
+   * Состав последнего запроса в токенах: системный промпт, история, текущий
+   * текст, медиа. Нужен, чтобы расчёт контекста показывал реальные цифры, а не
+   * только «сколько влезет в KV-кеш».
+   */
+  lastRequest = {
+    systemTokens: 0,
+    historyTokens: 0,
+    currentTokens: 0,
+    visualTokens: 0,
+    audioTokens: 0,
+    images: 0,
+    audioSeconds: 0,
+    at: 0,
+  }
 
   constructor(private readonly ctx: AnyRec, settings: Settings) {
     this.settings = settings
@@ -2188,6 +2530,14 @@ class LocalNodeLlm {
     computeMode?: ComputeMode
     gpuLayers?: number | 'auto'
     reserveMb?: number
+    mmprojBytes?: number
+    mmprojOnGpu?: boolean
+    visualTokens?: number
+    audioTokens?: number
+    systemTokens?: number
+    historyTokens?: number
+    currentTokens?: number
+    reservedOutputTokens?: number
   }): Estimate {
     const limits = this.limits()
     return estimateFit({
@@ -2205,8 +2555,573 @@ class LocalNodeLlm {
       ramFreeBytes: limits.ramFreeBytes,
       reserveMb: input.reserveMb ?? this.settings.vramReserveMb,
       threads: this.settings.threads,
+      mmprojBytes: input.mmprojBytes,
+      mmprojOnGpu: input.mmprojOnGpu,
+      visualTokens: input.visualTokens,
+      audioTokens: input.audioTokens,
+      systemTokens: input.systemTokens,
+      historyTokens: input.historyTokens,
+      currentTokens: input.currentTokens,
+      reservedOutputTokens: input.reservedOutputTokens,
     })
   }
+
+  /* -------------------------------------------------- мультимодальность */
+
+  /** Состояние движка `llama-server`: установлен ли, какая сборка, идёт ли установка. */
+  async engineState(): Promise<AnyRec> {
+    const dir = serverDir(this.settings)
+    const manifest = await installedServer(dir)
+    const cudaDlls = cudaDllsIn(this.settings.cudaRuntimeDir)
+    return {
+      dir,
+      installed: Boolean(manifest),
+      manifest,
+      variant: manifest?.variant ?? pickVariant(process.platform, process.arch, this.settings.mmServerBuild, cudaDlls),
+      cudaDlls,
+      job: this.engineJob,
+      platform: `${process.platform}-${process.arch}`,
+    }
+  }
+
+  /**
+   * Кандидаты в проекторы для модели.
+   *
+   * Ручной выбор из настроек идёт первым: даже если автопоиск нашёл другой
+   * файл, пользователь явно указал этот. Совместимость проверяется всегда —
+   * ручной выбор не отменяет проверку, иначе llama.cpp упадёт на загрузке.
+   */
+  async mmprojCandidates(model: ModelEntry): Promise<MmprojCandidate[]> {
+    const manual = this.settings.mmprojMap[model.id]
+    const mainMeta = await this.metaFor(model)
+    const found = await discoverProjectors(model.path, [this.settings.modelsDir])
+    if (!manual) return found
+    const info = await readProjector(manual)
+    if (!info) return found
+    const verdict = checkCompatibility(mainMeta, info)
+    const manualCandidate: MmprojCandidate = { ...info, ...verdict }
+    return [manualCandidate, ...found.filter((entry) => entry.path !== manual)]
+  }
+
+  /**
+   * Итоговое решение по проектору для модели.
+   *
+   * Статусы:
+   *  - `disabled` — мультимодальность выключена в настройках;
+   *  - `missing` — файла проектора нет рядом с моделью;
+   *  - `mismatch` — файл есть, но не совместим (другое семейство/размерность);
+   *  - `unsupported` — совместимый проектор не объявляет ни Vision, ни Audio;
+   *  - `available` — совместимый проектор найден (готовность подтверждается
+   *    только после реальной инициализации сервера).
+   */
+  async mmprojSelection(model: ModelEntry): Promise<AnyRec> {
+    const cacheKey = [
+      model.id,
+      model.path,
+      model.size,
+      this.settings.mmprojMap[model.id] ?? '',
+      this.settings.multimodal ? '1' : '0',
+    ].join('|')
+    const cached = this.mmprojCache.get(cacheKey)
+    if (cached && Date.now() - cached.at < 60_000) return cached.value
+
+    const disabled = !this.settings.multimodal
+    const candidates = disabled ? [] : await this.mmprojCandidates(model)
+    const best = candidates.find((entry) => entry.compatible && (entry.hasVision || entry.hasAudio)) ?? null
+
+    let status: string
+    const reasons: string[] = []
+    if (disabled) {
+      status = 'disabled'
+      reasons.push('мультимодальность выключена в настройках')
+    } else if (best) {
+      status = 'available'
+    } else if (candidates.length) {
+      status = candidates.some((entry) => entry.hasVision || entry.hasAudio) ? 'mismatch' : 'unsupported'
+      for (const entry of candidates.slice(0, 3)) {
+        reasons.push(`${entry.name}: ${entry.reasons.join('; ')}`)
+      }
+    } else {
+      status = 'missing'
+      reasons.push('рядом с моделью нет файла mmproj-*.gguf')
+    }
+
+    const value = {
+      status,
+      path: best?.path ?? null,
+      info: best ?? null,
+      vision: Boolean(best?.hasVision),
+      audio: Boolean(best?.hasAudio),
+      reasons,
+      candidates,
+    }
+    this.mmprojCache.set(cacheKey, { at: Date.now(), value })
+    return value
+  }
+
+  /** Готова ли модель принимать изображения/аудио с точки зрения конфигурации. */
+  multimodalReady(selection: AnyRec, engine: AnyRec): boolean {
+    return Boolean(
+      this.settings.multimodal &&
+        selection?.path &&
+        engine?.installed &&
+        (selection.vision || selection.audio),
+    )
+  }
+
+  /**
+   * Контекст, который реально уйдёт в движок.
+   *
+   * В авто-режиме берётся рекомендованный, но только если железо уже
+   * определено: до первого опроса VRAM/RAM неизвестны, и «рекомендация»
+   * урезала бы контекст до минимума из-за случайно занятой памяти.
+   */
+  effectiveContextSize(estimate?: Estimate | null, limitsKnown = true): number {
+    const requested = Math.max(2048, this.settings.contextSize)
+    if (this.settings.resourceMode !== 'auto') return requested
+    if (!limitsKnown) return requested
+    const recommended = estimate?.recommendedContextSize ?? 0
+    return recommended > 0 ? Math.min(requested, recommended) : requested
+  }
+
+  /**
+   * Полный расчёт ресурсов для модели: VRAM, RAM, KV-кеш, проектор, контекст.
+   *
+   * Оценка помечает `approximate`, если в заголовке GGUF нет по-слойных данных:
+   * для Gemma 4 точные размеры буферов появятся только в логах сервера после
+   * загрузки, и подменять их «точными» цифрами нельзя.
+   */
+  async resourcesFor(model: ModelEntry): Promise<AnyRec> {
+    // Железо могло ещё не определиться: тогда авто-режим не имеет права
+    // урезать контекст по случайно занятой памяти.
+    if (!this.hardware) void this.ensureHardware()
+    const limits = this.limits()
+    const limitsKnown = limits.vramTotalBytes > 0
+    const [meta, selection, engine] = await Promise.all([
+      this.metaFor(model),
+      this.mmprojSelection(model),
+      this.engineState(),
+    ])
+    const last = this.lastRequest
+    const estimate = this.estimateWith({
+      sizeBytes: model.size,
+      meta,
+      quant: model.quant,
+      mmprojBytes: Number(selection?.info?.size ?? 0) || 0,
+      mmprojOnGpu: this.settings.mmprojOnGpu,
+      visualTokens: last.visualTokens,
+      audioTokens: last.audioTokens,
+      systemTokens: last.systemTokens,
+      historyTokens: last.historyTokens,
+      currentTokens: last.currentTokens,
+      reservedOutputTokens: Math.max(512, this.settings.maxTokens),
+    })
+    const contextSize = this.effectiveContextSize(estimate, limitsKnown)
+    // Если авто-режим урезал контекст, пересчитываем расход под фактическое окно.
+    const effective =
+      contextSize === estimate.contextSize
+        ? estimate
+        : this.estimateWith({
+            sizeBytes: model.size,
+            meta,
+            quant: model.quant,
+            contextSize,
+            mmprojBytes: Number(selection?.info?.size ?? 0) || 0,
+            mmprojOnGpu: this.settings.mmprojOnGpu,
+            visualTokens: last.visualTokens,
+            audioTokens: last.audioTokens,
+            systemTokens: last.systemTokens,
+            historyTokens: last.historyTokens,
+            currentTokens: last.currentTokens,
+            reservedOutputTokens: Math.max(512, this.settings.maxTokens),
+          })
+
+    return {
+      modelId: model.id,
+      mode: this.settings.resourceMode,
+      limitsKnown,
+      requestedContextSize: this.settings.contextSize,
+      contextSize,
+      recommendedContextSize: estimate.recommendedContextSize,
+      estimate: effective,
+      multimodal: {
+        status: selection.status,
+        path: selection.path,
+        vision: selection.vision,
+        audio: selection.audio,
+        reasons: selection.reasons,
+        engineInstalled: engine.installed,
+        engineVariant: engine.variant,
+        mmprojOnGpu: this.settings.mmprojOnGpu,
+      },
+      lastRequest: last,
+    }
+  }
+
+  /** Запоминает состав последнего запроса: панель показывает реальный контекст. */
+  noteRequest(sample: {
+    systemTokens: number
+    historyTokens: number
+    currentTokens: number
+    visualTokens: number
+    audioTokens: number
+    images: number
+    audioSeconds: number
+  }): void {
+    this.lastRequest = { ...sample, at: Date.now() }
+  }
+
+  /* ---- проектор: выбор и загрузка ---- */
+
+  /** Разбор одного проектора по запросу UI (размер, модальности, совместимость). */
+  async projectorInfo(payload: AnyRec): Promise<AnyRec> {
+    const file = typeof payload.path === 'string' ? payload.path.trim() : ''
+    if (!file) return { ok: false, error: 'Не указан путь к проектору' }
+    const info = await readProjector(file)
+    if (!info) return { ok: false, error: `Файл проектора не найден: ${file}` }
+    let compatible: boolean | null = null
+    let reasons: string[] = []
+    const modelId = typeof payload.model === 'string' ? payload.model : ''
+    if (modelId) {
+      const models = await this.listModels()
+      const model = models.find((entry) => entry.id === modelId)
+      if (model) {
+        const verdict = checkCompatibility(await this.metaFor(model), info)
+        compatible = verdict.compatible
+        reasons = verdict.reasons
+      }
+    }
+    return { ok: true, info, compatible, reasons }
+  }
+
+  /** Сохраняет ручной выбор проектора для модели (пустая строка — сброс). */
+  async selectProjector(payload: AnyRec): Promise<AnyRec> {
+    const modelId = typeof payload.model === 'string' ? payload.model.trim() : ''
+    const file = typeof payload.path === 'string' ? payload.path.trim() : ''
+    if (!modelId) return { ok: false, error: 'Не указана модель' }
+    if (file) {
+      const info = await readProjector(file)
+      if (!info) return { ok: false, error: `Файл проектора не найден или не читается: ${file}` }
+      if (info.error) return { ok: false, error: info.error }
+      if (!info.hasVision && !info.hasAudio) {
+        return { ok: false, error: 'В выбранном проекторе нет ни зрительного, ни аудио-энкодера' }
+      }
+      const models = await this.listModels()
+      const model = models.find((entry) => entry.id === modelId)
+      if (model) {
+        const verdict = checkCompatibility(await this.metaFor(model), info)
+        if (!verdict.compatible) {
+          return { ok: false, error: `Проектор не совместим с моделью: ${verdict.reasons.join('; ')}` }
+        }
+      }
+    }
+    const map = { ...this.settings.mmprojMap }
+    if (file) map[modelId] = file
+    else delete map[modelId]
+    const next = sanitizeSettings({ ...this.settings, mmprojMap: map })
+    this.settings = next
+    await saveSettings(next)
+    this.mmprojCache.clear()
+    // Запущенный сервер держит старый проектор: следующий запрос обязан
+    // подняться с новым, поэтому останавливаем его сразу.
+    await this.bridge.serverStop()
+    return { ok: true, state: await this.state() }
+  }
+
+  /* ---- движок llama-server ---- */
+
+  engineJob: EngineJob | null = null
+  private engineAbort: AbortController | null = null
+
+  /** Ставит `llama-server` в фоне; прогресс виден в `/state`. */
+  engineInstall(payload: AnyRec): AnyRec {
+    if (!this.disclaimerAccepted()) {
+      return { ok: false, code: 'disclaimer-required', error: DISCLAIMER_GATE_TEXT[this.lang()] }
+    }
+    if (this.engineJob?.status === 'running') return { ok: false, error: 'Установка уже идёт' }
+    const controller = new AbortController()
+    this.engineAbort = controller
+    const job: EngineJob = {
+      id: `engine-${Date.now().toString(36)}`,
+      status: 'running',
+      stage: 'resolve',
+      file: '',
+      received: 0,
+      total: 0,
+      startedAt: Date.now(),
+    }
+    this.engineJob = job
+    const variant = normalizeServerBuild(payload?.variant ?? this.settings.mmServerBuild)
+    void (async () => {
+      try {
+        const manifest = await installServer({
+          dir: serverDir(this.settings),
+          variant,
+          cudaRuntimeDir: this.settings.cudaRuntimeDir,
+          signal: controller.signal,
+          onLog: (line) => console.log('[llama-server] ' + line),
+          onProgress: (progress) => {
+            job.stage = progress.stage
+            job.file = progress.file
+            job.received = progress.received
+            job.total = progress.total
+          },
+        })
+        job.status = 'done'
+        job.stage = 'done'
+        job.variant = manifest.variant
+        job.received = 1
+        job.total = 1
+        this.mmprojCache.clear()
+      } catch (error) {
+        job.status = controller.signal.aborted ? 'cancelled' : 'error'
+        job.error = errorText(error)
+      } finally {
+        job.finishedAt = Date.now()
+        this.engineAbort = null
+      }
+    })()
+    return { ok: true, job }
+  }
+
+  engineCancel(): AnyRec {
+    if (!this.engineAbort) return { ok: false, error: 'Установка не идёт' }
+    this.engineAbort.abort()
+    return { ok: true }
+  }
+
+  /** Удаляет установленный `llama-server` (освобождает диск). */
+  async engineRemove(): Promise<AnyRec> {
+    // Windows не даёт удалить запущенный .exe: сначала останавливаем сервер.
+    await this.bridge.serverStop()
+    await removeServer(serverDir(this.settings))
+    this.engineJob = null
+    return { ok: true, state: await this.state() }
+  }
+
+  /**
+   * Предзагрузка модели для проверки готовности Vision/Audio.
+   *
+   * Панель вызывает это по кнопке: статус «Ready» появляется только после
+   * реального ответа сервера, а не после обнаружения файла проектора.
+   */
+  async loadModel(payload: AnyRec): Promise<AnyRec> {
+    const modelId = typeof payload.model === 'string' ? payload.model : this.settings.selectedModel
+    const models = await this.listModels()
+    const model = models.find((entry) => entry.id === modelId) ?? models[0]
+    if (!model) return { ok: false, error: 'В каталоге нет моделей' }
+    if (!this.disclaimerAccepted()) {
+      return { ok: false, code: 'disclaimer-required', error: DISCLAIMER_GATE_TEXT[this.lang()] }
+    }
+    const spec = await this.specFor(model)
+    const result = await this.bridge.load(spec)
+    return { ok: true, modelId: model.id, ...result, state: await this.state() }
+  }
+
+  /** Спецификация модели для воркера: прямой путь или мультимодальный сервер. */
+  async specFor(model: ModelEntry): Promise<AnyRec> {
+    const resources = await this.resourcesFor(model)
+    const engine = await this.engineState()
+    const selection = resources.multimodal as AnyRec
+    const multimodal = this.multimodalReady(
+      { path: selection.path, vision: selection.vision, audio: selection.audio },
+      engine,
+    )
+    return {
+      modelPath: model.path,
+      modelId: model.id,
+      model: model.id,
+      contextSize: Number(resources.contextSize) || this.settings.contextSize,
+      gpuLayers: this.settings.gpuLayers,
+      flashAttention: this.settings.flashAttention,
+      kvCacheType: this.settings.kvCache,
+      threads: this.settings.threads > 0 ? this.settings.threads : undefined,
+      computeMode: this.settings.computeMode,
+      ...(multimodal
+        ? {
+            mmprojPath: selection.path,
+            serverExe: engine.manifest?.exe,
+            serverVariant: engine.manifest?.variant,
+            mmprojOnGpu: this.settings.mmprojOnGpu,
+          }
+        : {}),
+    }
+  }
+
+  /**
+   * Собирает блоки одного сообщения DSH в мультимодальные части.
+   *
+   * Порядок текста и вложений сохраняется: изображения и аудио вставляются
+   * ровно туда, где они были в исходном сообщении. Аудио приходит текстовым
+   * хэндлом файла — распознаём его и подменяем нативным блоком только если
+   * модель действительно умеет аудио.
+   */
+  async messageParts(
+    raw: unknown,
+    options: { vision: boolean; audio: boolean; signal?: AbortSignal },
+  ): Promise<{ role: string; parts: MediaPart[] }> {
+    const message = (raw && typeof raw === 'object' ? raw : {}) as AnyRec
+    const role = typeof message.role === 'string' ? message.role : 'user'
+    const content = message.content ?? message.parts ?? message.text
+    const blocks: AnyRec[] = Array.isArray(content)
+      ? content
+      : content && typeof content === 'object'
+        ? [content]
+        : [{ type: 'text', text: typeof content === 'string' ? content : '' }]
+
+    const parts: MediaPart[] = []
+    let images = 0
+
+    const pushText = async (text: string): Promise<void> => {
+      if (!text) return
+        if (splitAudioHandles(text).some((s) => s.kind === 'audio')) {
+          throw new Error('Аудио в этой версии плагина пока не поддерживается. Прикрепите изображение.')
+        }
+      if (!options.audio) {
+        if (text) parts.push({ type: 'text', text })
+        return
+      }
+      for (const segment of splitAudioHandles(text)) {
+        if (segment.kind === 'text') {
+          if (segment.value) parts.push({ type: 'text', text: segment.value })
+          continue
+        }
+        if (segment.supported === false) {
+          // Формат аудио не декодируется MTMD: лучше явная ошибка, чем
+          // молчаливая отправка хэндла файла вместо звука.
+          const ext = path.extname(segment.path ?? '').toLowerCase() || '(без расширения)'
+          throw new Error(
+            `Формат аудио ${ext} не поддерживается локальной моделью. ` +
+              `Поддерживаются: ${Object.keys(AUDIO_EXTENSIONS).join(', ')}.`,
+          )
+        }
+        try {
+          const part = await this.audioPart(segment.path as string, segment.name ?? 'audio')
+          parts.push(part)
+        } catch (error) {
+          // Ошибка чтения/размера/длительности должна дойти до пользователя
+          // целиком, а не превратиться в текстовую заглушку.
+          throw error
+        }
+      }
+    }
+
+    for (const block of blocks) {
+      const type = String(block?.type ?? '')
+      if (type === 'text') {
+        await pushText(typeof block.text === 'string' ? block.text : '')
+        continue
+      }
+      if (type === 'image') {
+        if (block.offloaded === true || !options.vision) {
+          parts.push({ type: 'text', text: '[изображение пропущено: у модели нет зрительного проектора]' })
+          continue
+        }
+        images += 1
+        if (images > this.settings.imagesMax) {
+          throw new Error(
+            `В запросе больше ${this.settings.imagesMax} изображений: уменьшите количество или увеличьте лимит в настройках.`,
+          )
+        }
+        parts.push(await this.imagePart(block.attachment as AnyRec, options.signal))
+        continue
+      }
+      // Остальные блоки (tool-call, tool-result, file, reasoning) — текстом,
+      // как и раньше: их формат не меняется.
+      const text = partText(block)
+      if (text) parts.push({ type: 'text', text })
+    }
+    return { role, parts }
+  }
+
+  /** Читает изображение из сервиса вложений DSH и кодирует в base64. */
+  private async imagePart(ref: AnyRec, signal?: AbortSignal): Promise<MediaPart> {
+    // Сервис берётся через `ctx.get('attachments')`: так же его читает сам
+    // LLM-рантайм DSH, и отсутствие сервиса возвращает undefined, а не бросает.
+    let attachments: AnyRec | null = null
+    try {
+      attachments = this.ctx?.get?.('attachments') ?? this.ctx?.attachments ?? null
+    } catch {
+      attachments = null
+    }
+    if (!attachments) {
+      throw new Error('Сервис вложений DSH недоступен: изображение нельзя прочитать.')
+    }
+    const mediaType = String(ref?.mediaType ?? 'image/png')
+    let data: Uint8Array | null = null
+    // Сначала просим «версию для запроса»: сервис сам уменьшит картинку под
+    // бюджет байтов. Если бэкенд не умеет проекции — читаем нормализованный
+    // оригинал.
+    try {
+      if (typeof attachments.readImageRequest === 'function') {
+        const version = await attachments.readImageRequest(
+          ref,
+          {
+            width: Number(ref?.width ?? 0) || 0,
+            height: Number(ref?.height ?? 0) || 0,
+            maxBytes: 4 * 1024 * 1024,
+          },
+          signal,
+        )
+        if (version?.data) data = version.data as Uint8Array
+      }
+    } catch {
+      data = null
+    }
+    if (!data) {
+      try {
+        const stored = await attachments.readImage(ref, signal)
+        if (stored?.data) data = stored.data as Uint8Array
+      } catch (error) {
+        throw new Error(`Не удалось прочитать изображение из вложений DSH: ${errorText(error)}`)
+      }
+    }
+    if (!data) throw new Error('Сервис вложений DSH вернул пустое изображение.')
+    if (data.byteLength > IMAGE_MAX_BYTES) {
+      throw new Error(
+        `Изображение больше ${Math.round(IMAGE_MAX_BYTES / 1024 / 1024)} МБ и не может быть отправлено локальной модели.`,
+      )
+    }
+    const detectedMime = detectImageMime(data)
+    let outMime = detectedMime ?? mediaType
+    if (outMime === 'image/webp') {
+      data = await webpToPng(data)
+      outMime = 'image/png'
+    }
+    return { type: 'image', data: toBase64(data), mediaType: outMime, name: ref?.name }
+  }
+
+  /** Читает аудиофайл по хэндлу DSH и кодирует в base64. */
+  private async audioPart(file: string, name: string): Promise<MediaPart> {
+    const ext = path.extname(file).toLowerCase()
+    const mediaType = AUDIO_EXTENSIONS[ext]
+    if (!mediaType) {
+      throw new Error(
+        `Формат аудио ${ext || '(без расширения)'} не поддерживается локальной моделью. ` +
+          `Поддерживаются: ${Object.keys(AUDIO_EXTENSIONS).join(', ')}.`,
+      )
+    }
+    const info = await fs.stat(file).catch(() => null)
+    if (!info || !info.isFile()) throw new Error(`Аудиофайл не найден: ${name}`)
+    if (info.size > AUDIO_MAX_BYTES) {
+      throw new Error(
+        `Аудиофайл ${name} больше ${Math.round(AUDIO_MAX_BYTES / 1024 / 1024)} МБ: сократите запись.`,
+      )
+    }
+    const data = await fs.readFile(file)
+    const seconds = wavDurationSeconds(data)
+    if (seconds != null && seconds > this.settings.audioMaxSeconds) {
+      throw new Error(
+        `Аудио ${name} длится ${seconds.toFixed(1)} с — больше лимита ${this.settings.audioMaxSeconds} с. ` +
+          'Сократите запись или увеличьте лимит в настройках.',
+      )
+    }
+    this.pendingAudioSeconds += seconds ?? Math.min(30, data.length / (128 * 1024 / 8))
+    return { type: 'audio', data: toBase64(data), mediaType, name }
+  }
+
+  /** Накопитель длительности аудио текущего запроса (сбрасывается адаптером). */
+  pendingAudioSeconds = 0
 
   /** Оценка для произвольного файла: локального или удалённого из HF. */
   async estimateOne(payload: AnyRec): Promise<AnyRec> {
@@ -2397,16 +3312,38 @@ class LocalNodeLlm {
     const modelsView = await Promise.all(
       models.map(async (model) => {
         const meta = await this.metaFor(model)
+        const selection = await this.mmprojSelection(model)
         return {
           id: model.id,
           name: model.name,
           relative: model.relative,
           size: model.size,
           quant: model.quant,
-          estimate: this.estimateWith({ sizeBytes: model.size, meta, quant: model.quant }),
+          estimate: this.estimateWith({
+            sizeBytes: model.size,
+            meta,
+            quant: model.quant,
+            mmprojBytes: Number(selection?.info?.size ?? 0) || 0,
+          }),
+          multimodal: {
+            status: selection.status,
+            vision: selection.vision,
+            audio: selection.audio,
+            mmprojPath: selection.path,
+            mmprojSize: Number(selection?.info?.size ?? 0) || 0,
+            reasons: selection.reasons,
+          },
         }
       }),
     )
+
+    const selected =
+      models.find((model) => model.id === this.settings.selectedModel) ?? models[0] ?? null
+    const [engine, server, resources] = await Promise.all([
+      this.engineState(),
+      this.bridge.serverStatus(),
+      selected ? this.resourcesFor(selected) : Promise.resolve(null),
+    ])
 
     return {
       provider: PROVIDER,
@@ -2434,6 +3371,21 @@ class LocalNodeLlm {
       environment: this.environment ?? null,
       cuda: this.cudaStatus(),
       cudaJob: this.cudaJob,
+      // Мультимодальность: движок, проекторы и реальное состояние сервера.
+      // `vision`/`audio` здесь означают «сервер поднялся и подтвердил
+      // модальность», а не «файл проектора найден».
+      multimodal: {
+        enabled: this.settings.multimodal,
+        resourceMode: this.settings.resourceMode,
+        mmprojOnGpu: this.settings.mmprojOnGpu,
+        imagesMax: this.settings.imagesMax,
+        audioMaxSeconds: this.settings.audioMaxSeconds,
+        serverBuild: this.settings.mmServerBuild,
+        engine,
+        server,
+        resources,
+        lastRequest: this.lastRequest,
+      },
       // Живые счётчики: панель показывает, что занято в VRAM прямо сейчас, и
       // какая модель держится в памяти. Кэш железа для этого не годится — он
       // снят один раз при проверке и не меняется после выгрузки модели.
@@ -2487,6 +3439,15 @@ class LocalNodeLlm {
     const previousMode = this.settings.computeMode
     const previousLang = this.settings.uiLang
     const previousCuda = `${this.settings.cudaTargetMode}|${this.settings.cudaRuntimeDir}`
+    // Мультимодальные поля снимаются ДО присваивания: иначе сравнение
+    // «изменилось ли» всегда даёт false.
+    const previousMultimodal = JSON.stringify({
+      multimodal: this.settings.multimodal,
+      mmprojOnGpu: this.settings.mmprojOnGpu,
+      resourceMode: this.settings.resourceMode,
+      mmServerBuild: this.settings.mmServerBuild,
+      mmprojMap: this.settings.mmprojMap,
+    })
     // Принятие дисклеймера фиксируем версией и временем: в локальном конфиге
     // остаётся аудит, а смена редакции текста автоматически требует нового
     // подтверждения. Отказ (false) сбрасывает версию.
@@ -2514,6 +3475,20 @@ class LocalNodeLlm {
     if (`${next.cudaTargetMode}|${next.cudaRuntimeDir}` !== previousCuda) {
       await this.bridge.reset()
     }
+    // Мультимодальные настройки влияют на выбор движка и размещение проектора:
+    // кэш решений и запущенный сервер обязаны быть сброшены, иначе панель
+    // покажет старый статус, а генерация пойдёт со старым проектором.
+    const multimodalChanged =
+      previousMultimodal !==
+      JSON.stringify({
+        multimodal: next.multimodal,
+        mmprojOnGpu: next.mmprojOnGpu,
+        resourceMode: next.resourceMode,
+        mmServerBuild: next.mmServerBuild,
+        mmprojMap: next.mmprojMap,
+      })
+    this.mmprojCache.clear()
+    if (multimodalChanged) await this.bridge.serverStop()
     this.notifyModels()
     // Смена языка перерисовывает название провайдера и единицы размера в
     // списке моделей чата: providerInfo() читается только при регистрации.
@@ -2744,6 +3719,7 @@ class LocalNodeLlm {
       downloads: repo.downloads,
       likes: repo.likes,
       quants: repo.quants,
+      mmproj: repo.mmproj ?? [],
       defaultQuant: this.pickDefaultQuant(repo.quants),
       paramsB: repo.paramsB,
       paramsLabel: repo.paramsLabel,
@@ -2767,16 +3743,25 @@ class LocalNodeLlm {
     const info = await hfJson<AnyRec>(hfModelInfoUrl(repoId))
     const siblings: AnyRec[] = Array.isArray(info?.siblings) ? info.siblings : []
     const quants: HfFile[] = []
+    const projectors: { name: string; size: number }[] = []
     for (const sibling of siblings) {
       const name = String(sibling?.rfilename ?? '')
-      if (!name || isIgnorableGguf(name)) continue
+      if (!name) continue
+      const size = Number(sibling?.size ?? sibling?.lfs?.size ?? 0) || 0
+      // Проектор — не вес модели, но каталог обязан его видеть: иначе
+      // мультимодальную модель нельзя доукомплектовать из того же репозитория.
+      if (isProjectorName(name)) {
+        projectors.push({ name, size })
+        continue
+      }
+      if (isIgnorableGguf(name)) continue
       const quant = quantOf(name)
       if (!quant) continue
-      const size = Number(sibling?.size ?? sibling?.lfs?.size ?? 0) || 0
       quants.push({ name, size, quant })
     }
     quants.sort((a, b) => a.size - b.size)
-    if (!quants.length) return null
+    projectors.sort((a, b) => a.size - b.size)
+    if (!quants.length && !projectors.length) return null
     // Точное число параметров из заголовка GGUF: его и показывает HF в теге.
     // Имя репозитория учитывается, когда метаданные описывают лишь часть модели.
     const exact = effectiveParamsB(metadataParamsB(info), paramsBFromName(repoId))
@@ -2786,6 +3771,7 @@ class LocalNodeLlm {
       downloads: Number(info?.downloads ?? 0) || 0,
       likes: Number(info?.likes ?? 0) || 0,
       quants,
+      mmproj: projectors,
       paramsB: nominalParamsB(exact),
       paramsLabel: formatParamsLabel(exact),
       contextLength: Number(info?.gguf?.context_length ?? 0) || null,
@@ -2807,6 +3793,35 @@ class LocalNodeLlm {
     // до подтверждения сервер не начинает загрузку даже в обход UI.
     if (!this.disclaimerAccepted()) {
       return { ok: false, code: 'disclaimer-required', error: DISCLAIMER_GATE_TEXT[this.lang()] }
+    }
+    // Проектор скачивается тем же механизмом, но без выбора кванта: это не
+    // вес модели, а отдельный файл в корне каталога моделей.
+    if (payload.kind === 'mmproj') {
+      const repo = String(payload.repo ?? '')
+      const file = String(payload.file ?? '')
+      if (!repo || !file) return { ok: false, error: 'Не указан репозиторий или файл проектора.' }
+      const destination = path.join(this.settings.modelsDir, path.basename(file))
+      if (existsSync(destination)) return { ok: true, already: true, file, kind: 'mmproj' }
+      const jobId = `${repo}/${file}`
+      if (this.downloads.get(jobId)?.status === 'running') {
+        return { ok: true, already: true, file, id: jobId, kind: 'mmproj' }
+      }
+      const size = Number(payload.size ?? 0) || 0
+      const job: DownloadJob = {
+        id: jobId,
+        label: `${repo} · проектор`,
+        file: path.basename(file),
+        repo,
+        kind: 'mmproj',
+        files: [{ name: path.basename(file), url: hfResolveUrl(repo, file), size, received: 0 }],
+        received: 0,
+        total: size,
+        status: 'running',
+        startedAt: Date.now(),
+      }
+      this.downloads.set(jobId, job)
+      void this.runDownload(job, destination)
+      return { ok: true, file: path.basename(file), id: jobId, kind: 'mmproj' }
     }
     const id = String(payload.id ?? '')
     const repo = String(payload.repo ?? '')
@@ -2901,6 +3916,9 @@ class LocalNodeLlm {
       await fs.rename(temporary, destination)
       job.status = 'done'
       await this.rescan()
+      // Новый проектор обязан сразу появиться в статусе модели: кэш решений
+      // сбрасывается, иначе панель ещё минуту показывала бы «Missing projector».
+      this.mmprojCache.clear()
       this.notifyModels()
     } catch (error) {
       job.status = controller.signal.aborted ? 'cancelled' : 'error'
@@ -2924,7 +3942,15 @@ class LocalNodeLlm {
 
   dispose(): void {
     for (const controller of this.downloadAborts.values()) controller.abort()
-    this.bridge.dispose()
+    // Сначала просим воркер остановить llama-server: на Windows дочерний
+    // процесс не умирает вместе с родителем и держал бы VRAM до перезапуска.
+    // Ожидание ограничено, чтобы выключение DSH не зависло.
+    const bridge = this.bridge
+    const timeout = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 3000)
+      timer.unref?.()
+    })
+    void Promise.race([bridge.serverStop().then(() => undefined), timeout]).finally(() => bridge.dispose())
   }
 }
 
@@ -3338,6 +4364,91 @@ export async function apply(ctx: AnyRec): Promise<void> {
       methods: ['POST'],
       fetch: guard(async () => json(await plugin.unloadNow())),
     },
+    /* ---- мультимодальность ---- */
+    {
+      // Кандидаты в проекторы и текущее решение для модели: файл, размер,
+      // модальности и причины, по которым файл не подошёл.
+      path: `${API_PREFIX}/mmproj`,
+      methods: ['GET'],
+      fetch: guard(async (request: Request) => {
+        const modelId = new URL(request.url).searchParams.get('model') ?? ''
+        const models = await plugin.listModels()
+        const model = models.find((entry) => entry.id === modelId) ?? models[0]
+        if (!model) return json({ ok: false, error: 'В каталоге нет моделей' })
+        const selection = await plugin.mmprojSelection(model)
+        return json({ ok: true, modelId: model.id, ...selection })
+      }),
+    },
+    {
+      path: `${API_PREFIX}/mmproj/info`,
+      methods: ['POST'],
+      fetch: guard(async (request: Request) => json(await plugin.projectorInfo(await readBody(request)))),
+    },
+    {
+      path: `${API_PREFIX}/mmproj/select`,
+      methods: ['POST'],
+      fetch: guard(async (request: Request) => json(await plugin.selectProjector(await readBody(request)))),
+    },
+    {
+      // Скачивание проектора из того же репозитория Hugging Face: общий
+      // механизм загрузок, но с `kind: 'mmproj'`.
+      path: `${API_PREFIX}/mmproj/download`,
+      methods: ['POST'],
+      fetch: guard(async (request: Request) => {
+        const payload = await readBody(request)
+        return json(plugin.startDownload({ ...payload, kind: 'mmproj' }))
+      }),
+    },
+    {
+      // Полный расчёт ресурсов: VRAM, RAM, KV-кеш, проектор, медиа и контекст.
+      path: `${API_PREFIX}/resources`,
+      methods: ['GET'],
+      fetch: guard(async (request: Request) => {
+        const modelId = new URL(request.url).searchParams.get('model') ?? ''
+        const models = await plugin.listModels()
+        const model = models.find((entry) => entry.id === modelId) ?? models[0]
+        if (!model) return json({ ok: false, error: 'В каталоге нет моделей' })
+        return json({ ok: true, ...(await plugin.resourcesFor(model)) })
+      }),
+    },
+    {
+      path: `${API_PREFIX}/multimodal/engine`,
+      methods: ['POST'],
+      fetch: guard(async (request: Request) => json(plugin.engineInstall(await readBody(request)))),
+    },
+    {
+      path: `${API_PREFIX}/multimodal/engine/cancel`,
+      methods: ['POST'],
+      fetch: guard(async () => json(plugin.engineCancel())),
+    },
+    {
+      path: `${API_PREFIX}/multimodal/engine/remove`,
+      methods: ['POST'],
+      fetch: guard(async () => json(await plugin.engineRemove())),
+    },
+    {
+      path: `${API_PREFIX}/multimodal/status`,
+      methods: ['GET'],
+      fetch: guard(async () => {
+        const [engine, server] = await Promise.all([plugin.engineState(), plugin.bridge.serverStatus()])
+        return json({ ok: true, engine, server })
+      }),
+    },
+    {
+      // Предзагрузка и подтверждение готовности: «Ready» появляется только
+      // после того, как сервер реально поднялся с проектором.
+      path: `${API_PREFIX}/multimodal/load`,
+      methods: ['POST'],
+      fetch: guard(async (request: Request) => json(await plugin.loadModel(await readBody(request)))),
+    },
+    {
+      path: `${API_PREFIX}/multimodal/unload`,
+      methods: ['POST'],
+      fetch: guard(async () => {
+        const result = await plugin.bridge.serverStop()
+        return json({ ok: true, ...result, state: await plugin.state() })
+      }),
+    },
   ]
 
   ctx.inject(['connection'], (scope: AnyRec) => {
@@ -3348,4 +4459,130 @@ export async function apply(ctx: AnyRec): Promise<void> {
       )
     }
   })
+}
+
+function detectImageMime(data: Uint8Array): string | null {
+  if (
+    data.byteLength >= 12 &&
+    data[0] === 0x52 && data[1] === 0x49 && data[2] === 0x46 && data[3] === 0x46 &&
+    data[8] === 0x57 && data[9] === 0x45 && data[10] === 0x42 && data[11] === 0x50
+  ) return 'image/webp'
+  if (
+    data.byteLength >= 8 &&
+    data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47 &&
+    data[4] === 0x0d && data[5] === 0x0a && data[6] === 0x1a && data[7] === 0x0a
+  ) return 'image/png'
+  if (data.byteLength >= 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg'
+  if (data.byteLength >= 4 && data[0] === 0x47 && data[1] === 0x49 && data[2] === 0x46 && data[3] === 0x38) return 'image/gif'
+  if (data.byteLength >= 2 && data[0] === 0x42 && data[1] === 0x4d) return 'image/bmp'
+  return null
+}
+
+let webpDecoderPromise: Promise<(buf: ArrayBuffer) => Promise<{ width: number; height: number; data: Uint8ClampedArray }>> | null = null
+
+async function getWebpDecoder() {
+  if (!webpDecoderPromise) {
+    webpDecoderPromise = (async () => {
+      const { readFile } = await import('node:fs/promises')
+      const { dirname, join } = await import('node:path')
+      const { createRequire } = await import('node:module')
+      const { fileURLToPath } = await import('node:url')
+      const decId = '@jsquash/webp/decode.js'
+      const decMod: any = await import(decId)
+      const metaResolve = (import.meta as unknown as { resolve?: (id: string) => string }).resolve
+      let decEntryPath: string
+      if (typeof metaResolve === 'function') {
+        const resolved = metaResolve(decId)
+        decEntryPath = resolved.startsWith('file://') ? fileURLToPath(resolved) : resolved
+      } else {
+        decEntryPath = createRequire(import.meta.url).resolve(decId)
+      }
+      const candidates = [
+        join(dirname(decEntryPath), 'codec', 'dec', 'webp_dec.wasm'),
+        join(dirname(decEntryPath), '..', 'codec', 'dec', 'webp_dec.wasm'),
+      ]
+      let wasmBytes: Uint8Array | null = null
+      for (const p of candidates) {
+        try {
+          wasmBytes = new Uint8Array(await readFile(p))
+          break
+        } catch {}
+      }
+      if (!wasmBytes) throw new Error(`Не найден webp_dec.wasm рядом с ${decEntryPath}`)
+      const wasmApi = (globalThis as any).WebAssembly
+      const wasmModule = await wasmApi.compile(wasmBytes)
+      await decMod.init(wasmModule)
+      return decMod.default
+    })().catch((err) => {
+      webpDecoderPromise = null
+      throw err
+    })
+  }
+  return webpDecoderPromise
+}
+
+const PNG_CRC_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let n = 0; n < 256; n++) {
+    let c = n
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1)
+    table[n] = c >>> 0
+  }
+  return table
+})()
+
+function pngCrc32(buf: Uint8Array): number {
+  let c = 0xffffffff
+  for (let i = 0; i < buf.length; i++) c = PNG_CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type: string, data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(12 + data.byteLength)
+  const view = new DataView(out.buffer)
+  view.setUint32(0, data.byteLength, false)
+  out[4] = type.charCodeAt(0)
+  out[5] = type.charCodeAt(1)
+  out[6] = type.charCodeAt(2)
+  out[7] = type.charCodeAt(3)
+  out.set(data, 8)
+  const crc = pngCrc32(out.subarray(4, 8 + data.byteLength))
+  view.setUint32(8 + data.byteLength, crc, false)
+  return out
+}
+
+async function webpToPng(webpBytes: Uint8Array): Promise<Uint8Array> {
+  const decode = await getWebpDecoder()
+  const ab = webpBytes.slice().buffer as ArrayBuffer
+  const img = await decode(ab)
+  if (!img || !img.width || !img.height || !img.data) {
+    throw new Error('Не удалось декодировать WebP-изображение')
+  }
+  const { deflateSync } = await import('node:zlib')
+  const { width, height, data: rgba } = img
+  const rowBytes = width * 4
+  const raw = new Uint8Array(height * (1 + rowBytes))
+  for (let y = 0; y < height; y++) {
+    const dst = y * (1 + rowBytes)
+    const src = y * rowBytes
+    raw[dst] = 0
+    raw.set(rgba.subarray(src, src + rowBytes), dst + 1)
+  }
+  const ihdr = new Uint8Array(13)
+  const iv = new DataView(ihdr.buffer)
+  iv.setUint32(0, width, false)
+  iv.setUint32(4, height, false)
+  ihdr[8] = 8
+  ihdr[9] = 6
+  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const c1 = pngChunk('IHDR', ihdr)
+  const c2 = pngChunk('IDAT', new Uint8Array(deflateSync(raw)))
+  const c3 = pngChunk('IEND', new Uint8Array(0))
+  const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length)
+  let off = 0
+  for (const part of [sig, c1, c2, c3]) {
+    png.set(part, off)
+    off += part.length
+  }
+  return png
 }
